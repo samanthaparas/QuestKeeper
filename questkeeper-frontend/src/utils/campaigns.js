@@ -25,10 +25,13 @@ export function campaignNumbers(entries, current = 1) {
   return [...numbers].sort((a, b) => b - a);
 }
 
-// "1.17" when the table has more than one campaign, plain "17" when it has
-// one, so a table that never uses campaigns looks exactly as before.
+// A session is just its number ("Session 3"), even at a table with more than
+// one campaign: the campaign (season) is already shown where it matters (the
+// journal's campaign picker, the recap's own campaign), and players found
+// "2.3" confusing. campaign and hasSeveral are kept so callers don't change.
+// eslint-disable-next-line no-unused-vars
 export function sessionLabel(campaign, session, hasSeveral) {
-  return hasSeveral ? `${campaign}.${session}` : String(session);
+  return String(session);
 }
 
 const MINUTE_MS = 60 * 1000;

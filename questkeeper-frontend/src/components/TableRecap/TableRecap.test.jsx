@@ -190,7 +190,7 @@ describe("TableRecap", () => {
     renderRecap({ campaign: 2, showCampaign: true });
     expect(await screen.findByText("Season two recap.")).toBeInTheDocument();
     expect(screen.queryByText("Old campaign recap.")).not.toBeInTheDocument();
-    expect(screen.getByText("Session 2.2")).toBeInTheDocument();
+    expect(screen.getByText("Session 2")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Edit recap" }));
     await userEvent.click(screen.getByRole("button", { name: "Save recap" }));
