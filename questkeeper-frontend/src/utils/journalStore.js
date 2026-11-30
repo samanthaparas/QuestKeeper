@@ -53,14 +53,30 @@ export async function deleteJournalEntry(id) {
   unwrap(await supabase.from("table_journal_entries").delete().eq("id", id));
 }
 
-// DM only: new entries go under the next session from now on.
+// Anyone at the table (DM or player) can move it on to the next session. The
+// database only steps up by one from the session you were looking at, so two
+// people tapping at once count once. Returns true if it moved, false if
+// someone else had already started it.
 export async function startNextSession(tableId, currentSession) {
+  const { data, error } = await supabase.rpc("start_next_session", {
+    p_table_id: tableId,
+    p_from: currentSession,
+  });
+  if (!error) return data !== false;
+  // Before 20261130_players_start_session.sql is run, only the DM's old way works.
+  if (!isMissingFunction(error)) throw error;
   unwrap(
     await supabase
       .from("game_tables")
       .update({ session_number: currentSession + 1 })
       .eq("id", tableId),
   );
+  return true;
+}
+
+// Supabase's answer when a database function hasn't been added yet.
+export function isMissingFunction(error) {
+  return error?.code === "PGRST202" || /could not find the function/i.test(error?.message ?? "");
 }
 
 // DM only: set the table's current session to any number (a campaign that

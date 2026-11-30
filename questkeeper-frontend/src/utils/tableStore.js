@@ -89,6 +89,13 @@ export async function leaveTable(tableId) {
   unwrap(await supabase.rpc("leave_table", { p_table_id: tableId }));
 }
 
+// A player's nudge to the DM: "end_fight" or "start_session". It lands in the
+// activity log and pops up on the DM's screen. Returns false if the same
+// reminder already went out in the last minute.
+export async function remindDm(tableId, what) {
+  return unwrap(await supabase.rpc("remind_dm", { p_table_id: tableId, p_what: what })) !== false;
+}
+
 export async function removeMember(tableId, userId) {
   unwrap(
     await supabase.rpc("remove_member", {

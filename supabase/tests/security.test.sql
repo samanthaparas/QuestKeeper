@@ -208,3 +208,68 @@ do $$ begin
     raise exception 'FAILED: deleting one account touched someone else''s';
   end if;
 end $$;
+
+-- Players can start the next session, but only one step at a time, and only
+-- at their own table. They can remind the DM, but not spam them.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000e1');
+update public.game_tables set session_number = 2 where id = :tbl;
+
+set role anon;
+set test.uid = '';
+do $$ begin
+  begin
+    perform public.start_next_session('00000000-0000-0000-0000-0000000000c1', 2);
+    raise exception 'FAILED: a signed-out visitor started a session';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000000e1';
+do $$ begin
+  begin
+    perform public.start_next_session('00000000-0000-0000-0000-0000000000c1', 2);
+    raise exception 'FAILED: someone outside the table started its session';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+  begin
+    perform public.remind_dm('00000000-0000-0000-0000-0000000000c1', 'end_fight');
+    raise exception 'FAILED: someone outside the table reminded its DM';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+
+set test.uid = :pippa;
+do $$ begin
+  if not public.start_next_session('00000000-0000-0000-0000-0000000000c1', 2) then
+    raise exception 'FAILED: a player could not start the next session';
+  end if;
+  -- A second tap from the same starting point does nothing.
+  if public.start_next_session('00000000-0000-0000-0000-0000000000c1', 2) then
+    raise exception 'FAILED: a double tap skipped a session';
+  end if;
+  if not public.remind_dm('00000000-0000-0000-0000-0000000000c1', 'end_fight') then
+    raise exception 'FAILED: a player could not remind the DM';
+  end if;
+  if public.remind_dm('00000000-0000-0000-0000-0000000000c1', 'end_fight') then
+    raise exception 'FAILED: the same reminder went out twice in a minute';
+  end if;
+  if not public.remind_dm('00000000-0000-0000-0000-0000000000c1', 'start_session') then
+    raise exception 'FAILED: a different reminder was blocked';
+  end if;
+end $$;
+reset role;
+do $$ begin
+  if (select session_number from public.game_tables where id = '00000000-0000-0000-0000-0000000000c1') <> 3 then
+    raise exception 'FAILED: the session did not move up by exactly one';
+  end if;
+  if not exists (select 1 from public.table_events
+                 where table_id = '00000000-0000-0000-0000-0000000000c1'
+                   and kind = 'reminder' and message = '⏰ Pippa reminds the DM to end the fight.') then
+    raise exception 'FAILED: the reminder did not reach the activity log';
+  end if;
+end $$;

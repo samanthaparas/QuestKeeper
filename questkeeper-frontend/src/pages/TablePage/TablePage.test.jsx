@@ -15,6 +15,7 @@ import {
   setCombatantInitiative,
   applyDamage,
   postPlayerDamage,
+  remindDm,
   removeCombatant,
   dmDenyAttack,
   dmResolveAttack,
@@ -75,6 +76,7 @@ vi.mock("../../utils/journalStore", () => ({
   deleteJournalEntry: vi.fn(),
   startNextSession: vi.fn(),
   setSessionNumber: vi.fn(),
+  isMissingFunction: vi.fn(() => false),
   getTablePortraits: vi.fn().mockResolvedValue(new Map()),
   subscribeToJournal: vi.fn(() => () => {}),
 }));
@@ -114,6 +116,7 @@ vi.mock("../../utils/tableStore", () => ({
   listEvents: vi.fn().mockResolvedValue([]),
   leaveTable: vi.fn(),
   postPlayerDamage: vi.fn(),
+  remindDm: vi.fn().mockResolvedValue(true),
   removeCombatant: vi.fn(),
   removeMember: vi.fn(),
   resetEncounter: vi.fn(),
@@ -1756,14 +1759,14 @@ describe("table journal placement", () => {
     expect(screen.getByRole("button", { name: "Start session 2" })).toBeInTheDocument();
   });
 
-  it("shows players the journal without the session button", async () => {
+  it("lets players start the next session too, in case the DM forgets", async () => {
     mockTable({ isDm: false });
     renderPage();
     // Players find the journal on their Story tab.
     await openTab("📜 Story");
 
     expect(await screen.findByRole("heading", { name: "Journal" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Start session/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Start session/ })).toBeInTheDocument();
   });
 
   it("keeps the activity log on the DM's Combat tab only", async () => {
@@ -2638,3 +2641,46 @@ describe("TablePage, a fight left open", () => {
   });
 });
 
+describe("reminding the DM", () => {
+  it("lets a player remind the DM to end the fight or start the next session", async () => {
+    mockTable({ isDm: false });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Remind the DM to end the fight" }));
+    expect(remindDm).toHaveBeenCalledWith("t1", "end_fight");
+    expect(await screen.findByText(/The DM will see a note pop up/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remind the DM to start the next session" }));
+    expect(remindDm).toHaveBeenCalledWith("t1", "start_session");
+  });
+
+  it("only offers the end-the-fight reminder during a fight", async () => {
+    mockTable({ isDm: false, combatActive: false });
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Remind the DM to start the next session" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remind the DM to end the fight" })).not.toBeInTheDocument();
+  });
+
+  it("pops a player's reminder up on the DM's screen until Dismiss", async () => {
+    mockTable({ isDm: true });
+    currentTable.events = [
+      {
+        id: "r1",
+        kind: "reminder",
+        message: "⏰ Pippa reminds the DM to end the fight.",
+        created_at: new Date().toISOString(),
+      },
+      ...currentTable.events,
+    ];
+    renderPage();
+
+    await screen.findByRole("button", { name: "Dismiss" });
+    const popUp = document.querySelector(".table-page__reminders");
+    expect(popUp).toHaveTextContent("⏰ Pippa reminds the DM to end the fight. Combat tab → End combat.");
+    expect(screen.queryByRole("button", { name: /Remind the DM/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(document.querySelector(".table-page__reminders")).toBeNull();
+  });
+});

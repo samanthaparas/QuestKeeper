@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   NEW_ENCOUNTER_MESSAGE,
+  activeReminders,
   eventTone,
   getDmPrepSteps,
   getPlayerTableTip,
@@ -246,3 +247,27 @@ describe("eventTone", () => {
   });
 });
 
+
+describe("activeReminders", () => {
+  const now = new Date("2026-11-30T20:00:00Z").getTime();
+  const at = (minutesAgo) => new Date(now - minutesAgo * 60000).toISOString();
+  const fight = { id: "r1", kind: "reminder", message: "⏰ Pippa reminds the DM to end the fight.", created_at: at(2) };
+  const session = { id: "r2", kind: "reminder", message: "⏰ Billie reminds the DM to start the next session.", created_at: at(3) };
+
+  it("shows fresh reminders, newest first", () => {
+    expect(activeReminders([fight, session], { combatActive: true, now })).toEqual([fight, session]);
+  });
+
+  it("drops a reminder once the job is done", () => {
+    expect(activeReminders([fight], { combatActive: false, now })).toEqual([]);
+    const started = { id: "e1", kind: null, message: "📖 Session 3 has started.", created_at: at(1) };
+    expect(activeReminders([started, session], { now })).toEqual([]);
+  });
+
+  it("drops dismissed, repeated and old reminders", () => {
+    const older = { ...fight, id: "r0", created_at: at(5) };
+    expect(activeReminders([fight, older], { combatActive: true, dismissed: ["r1"], now })).toEqual([]);
+    const stale = { ...session, created_at: at(45) };
+    expect(activeReminders([stale], { now })).toEqual([]);
+  });
+});

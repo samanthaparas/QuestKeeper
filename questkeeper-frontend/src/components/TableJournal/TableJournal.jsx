@@ -127,8 +127,9 @@ function VisibilityChoice({ value, onChange, name }) {
 //
 // Anyone can file a note under any session number (to catch up on an earlier
 // session, or write about session 41 of a long campaign), and look back at any
-// session from the "Look back at" list. isDm adds "Start session N" and a box
-// to set the table's current session. sessionNumber is the table's current one.
+// session from the "Look back at" list. Everyone gets "Start session N" (in
+// case the DM forgets); isDm adds a box to set the table's current session.
+// sessionNumber is the table's current one.
 //
 // A table can run several campaigns one after another ("season 2"): the
 // journal opens on the current campaign, and a Campaign list reads the older
@@ -336,9 +337,27 @@ function TableJournal({
   // Starting the next session also offers the one that just ended a recap
   // (see TableRecap's promptFor).
   const [recapPromptFor, setRecapPromptFor] = useState(null);
+  // Players can start it too, in case the DM forgets; the database makes sure
+  // it only ever goes up by one, even if two people tap at once.
+  const [startNote, setStartNote] = useState("");
   async function startSession() {
-    if (window.confirm(`Start session ${sessionNumber + 1}? New notes will go under it.`)) {
-      if (await run(() => startNextSession(tableId, sessionNumber))) setRecapPromptFor(sessionNumber);
+    const next = sessionNumber + 1;
+    const question = isDm
+      ? `Start session ${next}? New notes will go under it.`
+      : `Start session ${next} for the whole table? Do this when the DM forgot to. Everyone's new notes will go under session ${next}.`;
+    if (!window.confirm(question)) return;
+    setStartNote("");
+    let moved = true;
+    const worked = await run(async () => {
+      moved = await startNextSession(tableId, sessionNumber);
+    });
+    if (!worked) return;
+    if (!moved) {
+      setStartNote(`Someone already started the next session. You're all set.`);
+    } else if (isDm) {
+      setRecapPromptFor(sessionNumber);
+    } else {
+      setStartNote(`Session ${next} has started.`);
     }
   }
 
@@ -698,10 +717,17 @@ function TableJournal({
       </Button>
     </form>
   );
-  const startSessionButton = isDm && isCurrentCampaign && (
-    <Button variant="secondary" onClick={startSession}>
-      Start session {sessionLabel(campaignNumber, sessionNumber + 1, hasSeveral)}
-    </Button>
+  const startSessionButton = isCurrentCampaign && (
+    <>
+      <Button variant="secondary" onClick={startSession}>
+        Start session {sessionLabel(campaignNumber, sessionNumber + 1, hasSeveral)}
+      </Button>
+      {startNote && (
+        <p className="table-journal__hint" role="status">
+          {startNote}
+        </p>
+      )}
+    </>
   );
   const campaignNote = !isCurrentCampaign && (
     <p className="table-journal__hint table-journal__campaign-note" role="status">
