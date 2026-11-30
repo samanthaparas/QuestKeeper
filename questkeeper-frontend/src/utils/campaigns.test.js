@@ -28,7 +28,8 @@ describe("names and labels", () => {
   });
 
   it("labels sessions as campaign.session only when there are several campaigns", () => {
-    expect(sessionLabel(1, 17, true)).toBe("1.17");
+    // Just the number, even with several campaigns ("Session 3", not "2.3").
+    expect(sessionLabel(1, 17, true)).toBe("17");
     expect(sessionLabel(1, 17, false)).toBe("17");
   });
 });

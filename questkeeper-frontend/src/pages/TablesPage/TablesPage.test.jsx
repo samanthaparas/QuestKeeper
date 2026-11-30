@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import TablesPage from "./TablesPage";
 import { listCharacters } from "../../utils/characterStore";
 import { createTable, joinTable, listMyTables } from "../../utils/tableStore";
+import { getTableBanner } from "../../utils/redesignArt";
 
 vi.mock("../../utils/supabaseClient", () => ({ supabase: {} }));
 vi.mock("../../context/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
@@ -44,6 +45,18 @@ describe("My Games (Adventurer)", () => {
     expect(await screen.findByRole("link", { name: /Friday Game/ })).toHaveAttribute("href", "/games/t2");
     expect(screen.queryByText("Final Fight")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Table name")).not.toBeInTheDocument();
+  });
+
+  it("shows a table's own banner in the list when it has one, so it matches the game page", async () => {
+    const breakfastClub = { id: "21ef3213-1b37-49a4-a9bf-85a8c1b13d57", name: "Breakfast Club Season 2", dm_id: "dm-2", join_code: "BRK123" };
+    listMyTables.mockResolvedValue([breakfastClub, PLAY]);
+    renderPage("player");
+
+    const link = await screen.findByRole("link", { name: /Breakfast Club Season 2/ });
+    expect(link.querySelector("img")).toHaveAttribute("src", getTableBanner(breakfastClub.id).src);
+    // Other tables keep their sample pictures.
+    const other = screen.getByRole("link", { name: /Friday Game/ });
+    expect(other.querySelector("img").getAttribute("src")).not.toBe(getTableBanner(breakfastClub.id).src);
   });
 
   it("picks the character when the sheet's Join a table link opened the page", async () => {

@@ -315,11 +315,11 @@ describe("TableJournal", () => {
       expect(screen.getByRole("heading", { name: /^Session 1/ })).toBeInTheDocument();
     });
 
-    it("opens on the current campaign, labels sessions campaign.session, and keeps the old notes out of view", async () => {
+    it("opens on the current campaign, labels sessions by their own number, and keeps the old notes out of view", async () => {
       renderCampaigns();
       expect(await screen.findByText("Season two: two years later.")).toBeInTheDocument();
       expect(screen.queryByText("Old campaign: the dragon fell.")).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: /^Session 2\.1/ })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /^Session 1\b/ })).toBeInTheDocument();
       expect(screen.getByLabelText("Campaign")).toHaveValue("2");
     });
 
@@ -330,7 +330,7 @@ describe("TableJournal", () => {
       await userEvent.selectOptions(screen.getByLabelText("Campaign"), "1");
       expect(await screen.findByText("Old campaign: the dragon fell.")).toBeInTheDocument();
       expect(screen.queryByText("Season two: two years later.")).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: /^Session 1\.17/ })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /^Session 17\b/ })).toBeInTheDocument();
       expect(screen.getByText(/You're reading Campaign 1: The first campaign/)).toBeInTheDocument();
       // No composer while reading the old one.
       expect(screen.queryByLabelText("New note")).not.toBeInTheDocument();

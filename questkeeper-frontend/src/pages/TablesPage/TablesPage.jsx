@@ -11,7 +11,7 @@ import Button from "../../components/Button/Button";
 import StatusNote from "../../components/StatusNote/StatusNote";
 import { useFocusAfterRetry } from "../../components/StatusNote/useFocusAfterRetry";
 import PageBanner from "../../components/PageBanner/PageBanner";
-import { getCampaignArtForList } from "../../utils/redesignArt";
+import { getCampaignArtForList, getTableBanner } from "../../utils/redesignArt";
 import "./TablesPage.css";
 
 // One page, two sides. mode="player" is My Games (/games): join a table and
@@ -313,8 +313,23 @@ function TablesPage({ mode = "player" }) {
                 className="tables-page__item"
                 to={isDmSide ? `/dm/tables/${table.id}` : `/games/${table.id}`}
               >
-                {/* A sample picture picked from the table's id (never a real place). */}
-                <img className="tables-page__item-art" src={tableArt[index]} alt="" width="160" height="120" loading="lazy" />
+                {/* The table's own banner when it has one (Breakfast Club), so the
+                    list matches the game page; otherwise a sample picture
+                    picked from the table's id (never a real place). Only
+                    people at that table see this list entry. */}
+                {getTableBanner(table.id) ? (
+                  <img
+                    className="tables-page__item-art"
+                    src={getTableBanner(table.id).src}
+                    style={{ objectPosition: getTableBanner(table.id).focus }}
+                    alt=""
+                    width="160"
+                    height="120"
+                    loading="lazy"
+                  />
+                ) : (
+                  <img className="tables-page__item-art" src={tableArt[index]} alt="" width="160" height="120" loading="lazy" />
+                )}
                 <span className="tables-page__item-text">
                   <span className="tables-page__item-name">{table.name}</span>
                   <span className="tables-page__item-role">
