@@ -27,6 +27,7 @@ import {
   leaveTable,
   listTemplates,
   postPlayerDamage,
+  remindDm,
   removeCombatant,
   removeMember,
   setTableRules,
@@ -55,6 +56,7 @@ import { getActivityIcon, getCreaturePortrait } from "../../utils/icons";
 import { conditionWord } from "../../utils/conditions";
 import {
   NEW_ENCOUNTER_MESSAGE,
+  activeReminders,
   getDmPrepSteps,
   getPlayerTableTip,
   findActiveNudge,
@@ -92,7 +94,7 @@ import TurnHeadsUp from "../../components/TurnHeadsUp/TurnHeadsUp";
 import ContentRules from "../../components/ContentRules/ContentRules";
 import ContentNotice from "../../components/ContentNotice/ContentNotice";
 import { bannedChoicesOf, cleanBanned } from "../../utils/contentRules";
-import { addJournalEntry, getTablePortraits } from "../../utils/journalStore";
+import { addJournalEntry, getTablePortraits, isMissingFunction } from "../../utils/journalStore";
 import { getBannerInfo, getTableBanner } from "../../utils/redesignArt";
 import lanternArt from "../../assets/hero/inn-lantern-crop.webp";
 import StatusNote from "../../components/StatusNote/StatusNote";
@@ -1220,6 +1222,94 @@ function CombatantRow({
         </>
       )}
     </Container>
+  );
+}
+
+// Players' "Remind the DM" buttons: one to end the fight (only while there is
+// one) and one to start the next session. The DM gets a pop-up note.
+function RemindDm({ tableId, combatActive }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function remind(what) {
+    setBusy(true);
+    setNote("");
+    try {
+      const sent = await remindDm(tableId, what);
+      setNote(sent ? "Sent! The DM will see a note pop up on their screen." : "Someone just reminded the DM. Give them a minute.");
+    } catch (failure) {
+      setNote(
+        isMissingFunction(failure)
+          ? "Reminders aren't switched on for this table yet."
+          : failure.message ?? "Couldn't send the reminder. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="table-page__remind" aria-labelledby="remind-dm-title">
+      <h2 id="remind-dm-title" className="table-page__remind-title">
+        Need the DM?
+      </h2>
+      <div className="table-page__remind-buttons">
+        {combatActive && (
+          <Button variant="secondary" disabled={busy} onClick={() => remind("end_fight")}>
+            Remind the DM to end the fight
+          </Button>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={() => remind("start_session")}>
+          Remind the DM to start the next session
+        </Button>
+      </div>
+      {note && (
+        <p className="table-page__remind-note" role="status">
+          {note}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// The DM's pop-up notes for players' reminders, until Dismiss or the job is done.
+function readDismissedReminders(tableId) {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(`qk-reminders-${tableId}`) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function DmReminders({ tableId, events, combatActive }) {
+  const [dismissed, setDismissed] = useState(() => readDismissedReminders(tableId));
+  const reminders = activeReminders(events, { combatActive, dismissed });
+  if (reminders.length === 0) return null;
+  function dismiss(id) {
+    const next = [...dismissed, id].slice(-20);
+    setDismissed(next);
+    try {
+      window.sessionStorage.setItem(`qk-reminders-${tableId}`, JSON.stringify(next));
+    } catch {
+      // Not saved; it just shows again after a reload.
+    }
+  }
+  return (
+    <div className="table-page__reminders" role="alert">
+      {reminders.map((reminder) => (
+        <div key={reminder.id} className="table-page__reminder">
+          <p className="table-page__reminder-text">
+            {reminder.message}{" "}
+            <span className="table-page__reminder-how">
+              {reminder.message.endsWith("end the fight.")
+                ? "Combat tab → End combat."
+                : "Story tab → Start session."}
+            </span>
+          </p>
+          <Button variant="secondary" onClick={() => dismiss(reminder.id)}>
+            Dismiss
+          </Button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -2610,11 +2700,17 @@ function TablePage() {
           <PlayerCharacterCard sheet={mySheet} characterId={myMember.character_id} />
         )}
 
+        {/* Players' reminders pop up here for the DM. */}
+        {isDm && <DmReminders tableId={table.id} events={events} combatActive={Boolean(table.combat_active)} />}
+
         {/* The DM's table rules, for players to read (nothing if there are none). */}
         {!isDm && <TableRules tableId={table.id} rules={table.table_rules} />}
 
         {/* What the DM doesn't allow here (nothing shows if nothing is blocked). */}
         {!isDm && <ContentNotice banned={cleanBanned(table.banned_content)} sheet={mySheet} />}
+
+        {/* A player can nudge the DM to end the fight or start the next session. */}
+        {!isDm && <RemindDm tableId={table.id} combatActive={Boolean(table.combat_active)} />}
 
         {!dmCombatLayout && !(isDm && (dmTab === "story" || dmTab === "players" || dmTab === "prep")) && partyBlock}
 

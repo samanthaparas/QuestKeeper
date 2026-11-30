@@ -147,6 +147,23 @@ describe("TableJournal", () => {
     expect(startNextSession).toHaveBeenCalledWith("t1", 2);
   });
 
+  it("lets a player start the next session if the DM forgets", async () => {
+    startNextSession.mockResolvedValueOnce(true);
+    renderJournal();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Start session 3" }));
+    expect(startNextSession).toHaveBeenCalledWith("t1", 2);
+    expect(await screen.findByText("Session 3 has started.")).toBeInTheDocument();
+  });
+
+  it("tells a player when someone else already started it", async () => {
+    startNextSession.mockResolvedValueOnce(false);
+    renderJournal();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Start session 3" }));
+    expect(await screen.findByText(/Someone already started the next session/)).toBeInTheDocument();
+  });
+
   it("keeps the note and explains when saving fails", async () => {
     addJournalEntry.mockRejectedValueOnce(new Error("Couldn't reach the server"));
     renderJournal();

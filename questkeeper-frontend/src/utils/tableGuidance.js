@@ -173,3 +173,31 @@ function isEnemyNamed(combatants, name) {
   return (combatants ?? []).some((combatant) => combatant.kind === "monster" && combatant.name === name);
 }
 
+
+// Players can remind the DM to end the fight or start the next session (see
+// remind_dm in 20261130_players_start_session.sql). The DM screen shows each
+// recent reminder as a pop-up note until the DM taps Dismiss, the job gets
+// done, or half an hour goes by.
+export const REMINDER_KEEP_MS = 30 * 60 * 1000;
+const SESSION_STARTED = /^📖 Session \d+ has started\.$/;
+
+// The reminders still worth showing, newest first, one per kind of reminder.
+// `events` are newest first, as the table page loads them.
+export function activeReminders(events = [], { combatActive = false, dismissed = [], now = Date.now() } = {}) {
+  const shown = [];
+  const seen = new Set();
+  let sessionStartedSince = false;
+  for (const event of events) {
+    if (SESSION_STARTED.test(event.message ?? "")) sessionStartedSince = true;
+    if (event.kind !== "reminder") continue;
+    if (now - new Date(event.created_at).getTime() > REMINDER_KEEP_MS) break;
+    const what = event.message.endsWith("end the fight.") ? "end_fight" : "start_session";
+    if (seen.has(what)) continue;
+    seen.add(what);
+    if (dismissed.includes(event.id)) continue;
+    if (what === "end_fight" && !combatActive) continue;
+    if (what === "start_session" && sessionStartedSince) continue;
+    shown.push(event);
+  }
+  return shown;
+}

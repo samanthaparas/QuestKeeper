@@ -4879,3 +4879,56 @@ html:has(.table-page--dm) {
     min-height: min(220px, 55%);
   }
 }
+
+/* Players' "Remind the DM" buttons, and the DM's pop-up notes for them. */
+.table-page__remind {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+  background-color: var(--qk-surface);
+}
+
+.table-page__remind-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.table-page__remind-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-page__remind-note {
+  margin: 0;
+  color: var(--qk-text);
+}
+
+.table-page__reminders {
+  display: grid;
+  gap: 8px;
+}
+
+.table-page__reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 2px solid var(--qk-terracotta);
+  border-radius: var(--qk-radius-card);
+  background-color: var(--qk-terracotta-soft);
+}
+
+.table-page__reminder-text {
+  margin: 0;
+  font-weight: 600;
+  color: var(--qk-text);
+}
+
+.table-page__reminder-how {
+  font-weight: 400;
+}
