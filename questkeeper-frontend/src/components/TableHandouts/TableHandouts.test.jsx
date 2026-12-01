@@ -160,6 +160,22 @@ describe("TableHandouts for players", () => {
     expect(screen.getByText("X marks the cave.")).toBeVisible();
     expect(screen.queryByText("New")).not.toBeInTheDocument();
   });
+
+  it("stays closed after the player closes it, even when the page reloads", async () => {
+    const first = render(<TableHandouts tableId="t1" isDm={false} />);
+    const title = await screen.findByText("📜 The Old Map");
+    await userEvent.click(title);
+    expect(screen.getByText("X marks the cave.")).toBeVisible();
+    await userEvent.click(title);
+    expect(screen.getByText("X marks the cave.")).not.toBeVisible();
+    first.unmount();
+
+    render(<TableHandouts tableId="t1" isDm={false} />);
+    await screen.findByText("📜 The Old Map");
+    expect(screen.getByText("X marks the cave.")).not.toBeVisible();
+    // Already read, so no "New" tag either.
+    expect(screen.queryByText("New")).not.toBeInTheDocument();
+  });
 });
 
 describe("TableHandouts previews and badges (DM)", () => {

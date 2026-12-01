@@ -106,8 +106,17 @@ function TurnBanner({ combat, onApplyDamage }) {
               ·
             </span>
             <span className="turn-banner__now">{turnText}</span>
+            {/* Sits right with the turn line ("Ash's turn · You're next"),
+                as a solid tag, not a bubble floating mid-banner. */}
+            {isNextUp && (
+              <span className="turn-banner__ready">
+                <span className="turn-banner__ready-icon" aria-hidden="true">
+                  ⏳
+                </span>
+                You&apos;re next
+              </span>
+            )}
           </span>
-          {isNextUp && <span className="turn-banner__ready">You&apos;re next</span>}
           <TurnHeadsUp isMyTurn={isMyTurn} isNext={isNextUp} />
           <span className="turn-banner__actions">
             {isMyTurn && combat.endTurn && (

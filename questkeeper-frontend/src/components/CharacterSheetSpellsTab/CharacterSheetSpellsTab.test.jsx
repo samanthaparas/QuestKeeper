@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CharacterSheetSpellsTab from "./CharacterSheetSpellsTab";
+import { RollContext } from "../RollDock/rollContext";
 
 vi.mock("../../utils/api", () => ({
   getSpells: vi.fn().mockResolvedValue([]),
@@ -157,3 +158,41 @@ describe("CharacterSheetSpellsTab: its own Edit mode is unchanged", () => {
     expect(screen.getByRole("button", { name: /^Remove Fire Bolt$/ })).toBeInTheDocument();
   });
 });
+
+describe("CharacterSheetSpellsTab: rolling damage dice", () => {
+  it("rolls several dice at once through the sheet's roller", async () => {
+    const roller = { roll: vi.fn(), rollDamage: vi.fn() };
+    render(
+      <RollContext.Provider value={roller}>
+        <CharacterSheetSpellsTab
+          spellcasting={{ cantripsKnown: [], spellsKnown: [] }}
+          spellcastingAbility="intelligence"
+          abilityScore={16}
+          proficiencyBonus={2}
+          activeSlotLevels={new Set()}
+          onSpellSlotChange={vi.fn()}
+          onShowSlotLevel={vi.fn()}
+          onHideSlotLevel={vi.fn()}
+          onSpellAdd={vi.fn()}
+          onSpellUpdate={vi.fn()}
+          onSpellRemove={vi.fn()}
+          onSpellLockToggle={vi.fn()}
+          onPreparedToggle={vi.fn()}
+        />
+      </RollContext.Provider>,
+    );
+
+    const count = screen.getByLabelText("How many dice");
+    await userEvent.clear(count);
+    await userEvent.type(count, "8");
+    await userEvent.selectOptions(screen.getByLabelText("Which die"), "6");
+    await userEvent.click(screen.getByRole("button", { name: "Roll 8d6" }));
+    expect(roller.rollDamage).toHaveBeenCalledWith("Spell damage", "8d6");
+  });
+
+  it("stays out of the way without a roller", () => {
+    renderTab();
+    expect(screen.queryByLabelText("How many dice")).not.toBeInTheDocument();
+  });
+});
+

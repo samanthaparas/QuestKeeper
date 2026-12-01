@@ -37,7 +37,6 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
   const [preview, setPreview] = useState(null);
   // Messages that were unread when it opened get a small "unsealing" flourish.
   const [unreadWhenOpened] = useState(() => conversation?.unread ?? 0);
-  const endRef = useRef(null);
   const listRef = useRef(null);
   const fileRef = useRef(null);
   // Which messages were here when it opened, so ones that arrive while it's
@@ -75,10 +74,34 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, version, attempt]);
 
-  // Keep the newest message in view.
+  // Open on the newest message, and keep it in view. Pictures finish loading
+  // after the first jump and push everything down, so while the reader is at
+  // the bottom (they haven't scrolled up to read older ones), any growth
+  // pins the list to the bottom again.
+  const threadRef = useRef(null);
+  const atBottom = useRef(true);
+  function scrollToEnd() {
+    const thread = threadRef.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end" });
+    atBottom.current = true;
+    scrollToEnd();
   }, [messages.length]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) scrollToEnd();
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+  function noteScroll() {
+    const thread = threadRef.current;
+    if (!thread) return;
+    atBottom.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
+  }
 
   // The attached picture's preview link is let go when it's replaced.
   useEffect(() => {
@@ -163,7 +186,7 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
   }
 
   return (
-    <div className="table-messages__thread">
+    <div className="table-messages__thread" ref={threadRef} onScroll={noteScroll}>
       {conversation && <p className="table-messages__privacy">{whoCanSee(conversation, people, myId)}</p>}
 
       <ol className="table-messages__messages" aria-label="Messages" ref={listRef} tabIndex={-1}>
@@ -213,7 +236,6 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
             </li>
           );
         })}
-        <li ref={endRef} aria-hidden="true" />
       </ol>
 
       <form

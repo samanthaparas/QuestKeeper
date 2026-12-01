@@ -740,6 +740,25 @@ describe("death saves and concentration", () => {
     expect(within(again).getByRole("button", { name: "Successes 1" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("takes damage and heals from the ± Damage / Heal box, doing the math", async () => {
+    const user = userEvent.setup();
+    const sheet = makeSheet();
+    sheet.combat.hitPoints = { max: 60, current: 50, temporary: 5 };
+    renderSheet(sheet);
+
+    await user.click(await screen.findByRole("button", { name: "± Damage / Heal" }));
+    await user.type(screen.getByLabelText("How much?"), "25{Enter}");
+    expect(screen.getByText("Applied 25 damage: 5 from temporary HP and 20 from HP.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Current HP")).toHaveValue(30);
+    expect(screen.getByLabelText("Temporary HP")).toHaveValue(0);
+
+    await user.click(screen.getByRole("button", { name: "± Damage / Heal" }));
+    await user.type(screen.getByLabelText("How much?"), "40");
+    await user.click(screen.getByRole("button", { name: "Heal" }));
+    expect(screen.getByText("Healed 30 HP. You're at full HP.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Current HP")).toHaveValue(60);
+  });
+
   it("is stable after three successes", async () => {
     const sheet = makeSheet();
     sheet.combat.hitPoints = { max: 20, current: 0, temporary: 0 };

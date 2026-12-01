@@ -9,7 +9,8 @@ import {
 import "./ShortRestPanel.css";
 
 // Opens from the sheet's Short Rest button. A short rest (about an hour) lets
-// you spend Hit Dice to heal: each die rolls + your CON modifier. Finishing
+// you spend Hit Dice to heal: each die rolls + your CON modifier. Pick how
+// many, or tap "Heal me up" to roll just enough to get back to full. Finishing
 // the rest also refills anything that resets on a short rest.
 function ShortRestPanel({ sheet, onRest, onClose }) {
   const hitDice = sheet.combat.hitDice ?? {};
@@ -28,6 +29,20 @@ function ShortRestPanel({ sheet, onRest, onClose }) {
     const rolls = canSpend
       ? Array.from({ length: spend }, () => rollDie(die))
       : [];
+    onRest(rolls);
+  }
+
+  // "Heal me up": roll one Hit Die at a time until HP is full or the dice run
+  // out, so nobody has to work out how many to spend. Only the dice actually
+  // rolled come off the pool.
+  function handleAutoHeal() {
+    const rolls = [];
+    let hp = current;
+    while (rolls.length < remaining && hp < max) {
+      const roll = rollDie(die);
+      rolls.push(roll);
+      hp += Math.max(0, roll + con);
+    }
     onRest(rolls);
   }
 
@@ -89,7 +104,12 @@ function ShortRestPanel({ sheet, onRest, onClose }) {
         )}
 
         <div className="short-rest__buttons">
-          <Button type="submit">
+          {canSpend && isHurt && (
+            <Button type="button" onClick={handleAutoHeal}>
+              Heal me up (rolls what I need)
+            </Button>
+          )}
+          <Button type="submit" variant={canSpend && isHurt ? "secondary" : "primary"}>
             {spend > 0
               ? `Roll ${spend} ${spend === 1 ? "Hit Die" : "Hit Dice"} and rest`
               : "Rest without spending"}

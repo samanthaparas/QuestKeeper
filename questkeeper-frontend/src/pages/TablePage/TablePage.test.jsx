@@ -851,6 +851,26 @@ describe("TablePage", () => {
       );
     });
 
+    it("rolls initiative for an ally added mid-fight, so it joins the turn order", async () => {
+      mockTable({ isDm: true, combatActive: true });
+      const dice = vi.spyOn(Math, "random").mockReturnValue(0.5); // d20 -> 11
+      renderPage();
+      await openTab("Prep");
+
+      await userEvent.click(screen.getByLabelText("Friendly NPC or party member"));
+      await userEvent.type(screen.getByLabelText("Name"), "Victory");
+      await userEvent.type(screen.getByLabelText("HP"), "59");
+      await userEvent.click(screen.getByRole("button", { name: "Add to the fight" }));
+
+      await waitFor(() =>
+        expect(addCombatant).toHaveBeenCalledWith(
+          expect.objectContaining({ name: "Victory", kind: "ally", initiative: 11 }),
+        ),
+      );
+      expect(dmLog).toHaveBeenCalledWith("t1", "🎲 Victory joins the fight with initiative 11.");
+      dice.mockRestore();
+    });
+
     it("saves to the library when asked", async () => {
       mockTable({ isDm: true, combatActive: false });
       createTemplate.mockResolvedValue({ id: "tpl", name: "Ogre", kind: "monster", max_hp: 59 });
