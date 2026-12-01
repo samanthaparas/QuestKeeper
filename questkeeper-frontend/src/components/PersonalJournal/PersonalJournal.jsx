@@ -60,8 +60,10 @@ const SHARE_CHOICES = [
 // everyone, or as a "Just me" note there. Nothing is shared unless the player
 // chooses it.
 //
-// characterId: whose journal. table: { id, name } when the character is at a
-// table, so notes can be brought in; null otherwise. name and portraitUrl:
+// characterId: whose journal. table: { id, name, session } when the character
+// is at a table, so notes can be brought in and the journal follows the
+// table's current session (the DM, or anyone at the table, starts the next
+// one); null otherwise. name and portraitUrl:
 // the character's, shown beside the title.
 function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "", character }) {
   const [entries, setEntries] = useState([]);
@@ -108,9 +110,15 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
     }
   }
 
-  // Notes go under the newest session by default; "Start session N" just moves
-  // that to the next number, since a personal journal has no DM to do it.
-  const latestSession = entries.reduce((highest, entry) => Math.max(highest, entry.session_number ?? 1), 1);
+  // At a table, the journal follows the table's session: when the table moves
+  // on to session 3, new notes go under session 3. On its own, notes go under
+  // the newest session, and "Start session N" moves that to the next number.
+  const tableSession = Number(table?.session) >= 1 ? Number(table.session) : null;
+  const latestSession =
+    tableSession ?? entries.reduce((highest, entry) => Math.max(highest, entry.session_number ?? 1), 1);
+  // Looking at one session: new notes go there (to catch up on an earlier one).
+  const viewedSession = /^\d+$/.test(view) ? Number(view) : null;
+  const defaultSession = viewedSession ?? latestSession;
 
   async function post(event) {
     event.preventDefault();
@@ -120,7 +128,7 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
       setError(chosen.error);
       return;
     }
-    const session = chosen.value ?? latestSession;
+    const session = chosen.value ?? defaultSession;
     setIsPosting(true);
     const posted = await run(() => addPersonalNote(characterId, { body: draft, sessionNumber: session }));
     setIsPosting(false);
@@ -196,12 +204,22 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
 
   // --- What's on screen --------------------------------------------------------
 
+  // Every session up to the current one is in the list (even ones with no
+  // notes yet), so an earlier session is easy to go back and fill in.
   const choices = sessionChoices(entries, latestSession);
+  for (let session = Math.min(latestSession, 50); session >= 1; session -= 1) {
+    if (!choices.some((choice) => choice.session === session)) choices.push({ session, count: 0 });
+  }
+  choices.sort((a, b) => b.session - a.session);
   const newestFirst = [...entries].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const hiddenCount = view === "recent" && !showAll ? Math.max(0, entries.length - SHOWN_NOTES) : 0;
   let sessions;
   if (view === "recent") {
     sessions = groupBySession(hiddenCount ? newestFirst.slice(0, SHOWN_NOTES) : entries);
+    // Show the current session's heading even before there's a note in it.
+    if (entries.length > 0 && !sessions.some((group) => group.session === latestSession)) {
+      sessions.unshift({ session: latestSession, startedAt: null, entries: [] });
+    }
   } else if (view === "all") {
     sessions = groupBySession(entries);
   } else {
@@ -210,7 +228,7 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
     if (sessions.length === 0) sessions = [{ session: wanted, startedAt: null, entries: [] }];
   }
 
-  const targetSession = noteSession.trim() || latestSession;
+  const targetSession = noteSession.trim() || defaultSession;
 
   return (
     <section className="table-journal personal-journal" aria-labelledby={`${draftId}-title`}>
@@ -223,9 +241,15 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
           )}
           My journal
         </h2>
-        <Button variant="secondary" onClick={startNextSession}>
-          Start session {latestSession + 1}
-        </Button>
+        {tableSession ? (
+          <span className="table-journal__hint personal-journal__following">
+            Following {table.name || "your table"}: session {tableSession}
+          </span>
+        ) : (
+          <Button variant="secondary" onClick={startNextSession}>
+            Start session {latestSession + 1}
+          </Button>
+        )}
       </div>
       <p className="table-journal__hint">
         Your own notes about this character, numbered by session. <strong>Only you can read them.</strong> Use
@@ -254,7 +278,7 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
               type="number"
               min="1"
               max="9999"
-              placeholder={String(latestSession)}
+              placeholder={String(defaultSession)}
               value={noteSession}
               onChange={(event) => setNoteSession(event.target.value)}
             />
@@ -264,8 +288,9 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
           </Button>
         </div>
         <p className="table-journal__hint">
-          Leave Session as it is for your newest session, or type another number to write about an earlier one
-          (or start a new one).
+          {tableSession
+            ? "Leave Session as it is for the table's current session, or type another number (or pick one under Look back at) to write about an earlier one."
+            : "Leave Session as it is for your newest session, or type another number to write about an earlier one (or start a new one)."}
         </p>
       </form>
 
