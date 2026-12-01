@@ -159,6 +159,7 @@ function TableJournal({
   const [draft, setDraftText] = useState(() => readDraft(tableId));
   const [showAll, setShowAll] = useState(false);
   const [visibility, setVisibility] = useState("table");
+  const [noteFilter, setNoteFilter] = useState("all");
   const [isPosting, setIsPosting] = useState(false);
   const [editing, setEditing] = useState(null); // { id, body, visibility, session }
   // Which session a new note goes under ("" = the table's current one), and
@@ -188,6 +189,12 @@ function TableJournal({
   const shownCampaign = campaigns.includes(viewCampaign) ? viewCampaign : campaignNumber;
   const isCurrentCampaign = shownCampaign === campaignNumber;
   const entries = allEntries.filter((entry) => campaignOf(entry) === shownCampaign);
+  // "Show": every note, only the table's, or only your private ("Just me") ones.
+  const hasPrivate = entries.some((entry) => entry.visibility === "private");
+  const listed =
+    noteFilter === "all" || !hasPrivate
+      ? entries
+      : entries.filter((entry) => (entry.visibility === "private") === (noteFilter === "private"));
   // The session counted as "current" in the campaign on screen (an older
   // campaign's is its last one).
   const viewSession = isCurrentCampaign
@@ -364,23 +371,23 @@ function TableJournal({
   // What's on screen: the newest few notes (the default), every session, or
   // one session in full.
   const choices = sessionChoices(entries, viewSession);
-  const newestFirst = [...entries].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const hiddenCount = view === "recent" && !showAll ? Math.max(0, entries.length - SHOWN_NOTES) : 0;
+  const newestFirst = [...listed].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const hiddenCount = view === "recent" && !showAll ? Math.max(0, listed.length - SHOWN_NOTES) : 0;
   let sessions;
   if (view === "recent") {
-    sessions = groupBySession(hiddenCount ? newestFirst.slice(0, SHOWN_NOTES) : entries);
+    sessions = groupBySession(hiddenCount ? newestFirst.slice(0, SHOWN_NOTES) : listed);
     // Show the current session's heading even before anyone writes in it.
     if (!sessions.some((group) => group.session === viewSession)) {
       sessions.unshift({ session: viewSession, startedAt: null, entries: [] });
     }
   } else if (view === "all") {
-    sessions = groupBySession(entries);
+    sessions = groupBySession(listed);
     if (!sessions.some((group) => group.session === viewSession)) {
       sessions.unshift({ session: viewSession, startedAt: null, entries: [] });
     }
   } else {
     const wanted = Number(view);
-    sessions = groupBySession(entries.filter((entry) => (entry.session_number ?? 1) === wanted));
+    sessions = groupBySession(listed.filter((entry) => (entry.session_number ?? 1) === wanted));
     if (sessions.length === 0) sessions = [{ session: wanted, startedAt: null, entries: [] }];
   }
 
@@ -661,13 +668,13 @@ function TableJournal({
         ))
       )}
 
-      {view === "recent" && (hiddenCount > 0 || (showAll && entries.length > SHOWN_NOTES)) && (
+      {view === "recent" && (hiddenCount > 0 || (showAll && listed.length > SHOWN_NOTES)) && (
         <Button
           variant="secondary"
           className="table-journal__more"
           onClick={() => setShowAll((open) => !open)}
         >
-          {showAll ? "Show only the newest notes" : `Show all ${entries.length} notes`}
+          {showAll ? "Show only the newest notes" : `Show all ${listed.length} notes`}
         </Button>
       )}
     </>
@@ -760,6 +767,21 @@ function TableJournal({
       </select>
     </div>
   );
+  const notePicker = hasPrivate && (
+    <div className="table-journal__lookback">
+      <label htmlFor={`${draftId}-show`}>Show</label>
+      <select
+        id={`${draftId}-show`}
+        className="table-journal__select"
+        value={noteFilter}
+        onChange={(event) => setNoteFilter(event.target.value)}
+      >
+        <option value="all">All notes</option>
+        <option value="table">Table notes</option>
+        <option value="private">🔒 My private notes</option>
+      </select>
+    </div>
+  );
   const sessionPicker = (
     <div className="table-journal__lookback">
       <label htmlFor={`${draftId}-view`}>Look back at</label>
@@ -798,6 +820,7 @@ function TableJournal({
           <div className="table-journal__bar">
             {campaignPicker}
             {sessionPicker}
+            {notePicker}
             <button
               type="button"
               className="table-journal__toggle"
@@ -854,6 +877,7 @@ function TableJournal({
       {composer}
       {campaignPicker}
       {sessionPicker}
+      {notePicker}
       {entriesBlock}
     </section>
   );

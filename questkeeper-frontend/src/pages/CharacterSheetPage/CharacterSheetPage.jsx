@@ -297,6 +297,11 @@ function CharacterSheetPage() {
   // The latest death save ("Rolled 14: a success"), and the CON save owed
   // after taking damage while concentrating ({ dc }). Neither is saved.
   const [deathSaveNote, setDeathSaveNote] = useState("");
+  // The "± Damage / Heal" box by Hit Points: type 25, tap Take damage, and
+  // the sheet does the math (temporary HP goes first).
+  const [hpToolOpen, setHpToolOpen] = useState(false);
+  const [hpAmount, setHpAmount] = useState("");
+  const [hpNote, setHpNote] = useState("");
   const [concentrationCheck, setConcentrationCheck] = useState(null);
   // True while a finished level-up looks up the new level's features.
   const [isAddingLevelFeatures, setIsAddingLevelFeatures] = useState(false);
@@ -1138,6 +1143,27 @@ function CharacterSheetPage() {
       return `Applied ${amount} damage. You were already at 0 HP, so that's a failed death save.`;
     }
     return `Applied ${amount} damage: ${parts.join(" and ") || "nothing left to lose"}.`;
+  }
+
+  // Healing from the "± Damage / Heal" box: up to max HP, never past it.
+  function handleHeal(amount) {
+    const before = sheet.combat.hitPoints;
+    const current = Math.min(before.max, before.current + amount);
+    persistSheet({ ...sheet, combat: { ...sheet.combat, hitPoints: { ...before, current } } });
+    const healed = current - before.current;
+    if (healed <= 0) return "You're already at full HP.";
+    return `Healed ${healed} HP${current >= before.max ? ". You're at full HP." : "."}`;
+  }
+
+  function applyHpTool(kind) {
+    const amount = Math.floor(Number(hpAmount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setHpNote("Type how much first, like 25.");
+      return;
+    }
+    setHpNote(kind === "heal" ? handleHeal(amount) : handleApplyIncomingDamage(amount));
+    setHpAmount("");
+    setHpToolOpen(false);
   }
 
   // What taking damage does besides lowering HP: while concentrating, a CON
@@ -2581,6 +2607,59 @@ function CharacterSheetPage() {
                         />
                       </label>
                     </span>
+                    <button
+                      type="button"
+                      className="character-sheet__hp-adjust"
+                      aria-expanded={hpToolOpen}
+                      aria-controls="hp-tool"
+                      onClick={() => {
+                        setHpToolOpen((open) => !open);
+                        setHpNote("");
+                      }}
+                    >
+                      ± Damage / Heal
+                    </button>
+                    {hpToolOpen && (
+                      <form
+                        id="hp-tool"
+                        className="character-sheet__hp-tool"
+                        noValidate
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          applyHpTool("damage");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") setHpToolOpen(false);
+                        }}
+                      >
+                        <label className="character-sheet__hp-tool-label" htmlFor="hp-tool-amount">
+                          How much?
+                        </label>
+                        <input
+                          id="hp-tool-amount"
+                          className="character-sheet__vital-input character-sheet__hp-tool-input"
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          autoFocus
+                          value={hpAmount}
+                          onChange={(event) => setHpAmount(event.target.value)}
+                        />
+                        <div className="character-sheet__hp-tool-buttons">
+                          <Button type="submit" variant="primary">
+                            Take damage
+                          </Button>
+                          <Button type="button" variant="secondary" onClick={() => applyHpTool("heal")}>
+                            Heal
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+                    {hpNote && (
+                      <span className="character-sheet__hp-note" role="status">
+                        {hpNote}
+                      </span>
+                    )}
                     {/* A slim bar under the numbers (the numbers say it in words). */}
                     {combat.hitPoints.max > 0 && (
                       <span className="character-sheet__hp-bar" aria-hidden="true">

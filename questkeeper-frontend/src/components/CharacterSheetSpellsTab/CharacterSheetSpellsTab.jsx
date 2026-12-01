@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import UseCounter from "../UseCounter/UseCounter";
 import RollButton from "../RollDock/RollButton";
+import { useRoller } from "../RollDock/rollContext";
 import EditableItemList from "../EditableItemList/EditableItemList";
 import SrdDetailDialog from "../SrdDetailDialog/SrdDetailDialog";
 import CastEffectPanel, { EffectStrip } from "../CastEffectPanel/CastEffectPanel";
@@ -121,6 +122,64 @@ function ConcentrateButton({ spell, current, isAsking, onAsk, onCancel, onStart 
     >
       🎯 Concentrate
     </button>
+  );
+}
+
+const DAMAGE_DICE = [4, 6, 8, 10, 12];
+
+// "Roll 8 × d6 + 0": a spell's damage dice all at once (Fireball, Ice Storm,
+// a Smite), rolled through the sheet's roller so it shows on the roll card,
+// works with "I roll real dice" and is shared with the table like any roll.
+function SpellDamageRoller() {
+  const roller = useRoller();
+  const [count, setCount] = useState("1");
+  const [sides, setSides] = useState("6");
+  const [bonus, setBonus] = useState("0");
+  if (!roller) return null;
+  const dice = Math.max(1, Math.min(40, Math.floor(Number(count)) || 1));
+  const plus = Math.floor(Number(bonus)) || 0;
+  const formula = `${dice}d${sides}${plus > 0 ? `+${plus}` : plus < 0 ? `${plus}` : ""}`;
+  return (
+    <form
+      className="character-sheet__spell-dice"
+      aria-label="Roll damage dice"
+      onSubmit={(event) => {
+        event.preventDefault();
+        roller.rollDamage("Spell damage", formula);
+      }}
+    >
+      <span className="character-sheet__spell-stat-label">Roll damage dice</span>
+      <input
+        className="character-sheet__spell-dice-count"
+        type="number"
+        inputMode="numeric"
+        min="1"
+        max="40"
+        aria-label="How many dice"
+        value={count}
+        onChange={(event) => setCount(event.target.value)}
+      />
+      <span aria-hidden="true">×</span>
+      <select aria-label="Which die" value={sides} onChange={(event) => setSides(event.target.value)}>
+        {DAMAGE_DICE.map((die) => (
+          <option key={die} value={String(die)}>
+            d{die}
+          </option>
+        ))}
+      </select>
+      <span aria-hidden="true">+</span>
+      <input
+        className="character-sheet__spell-dice-count"
+        type="number"
+        inputMode="numeric"
+        aria-label="Bonus to add"
+        value={bonus}
+        onChange={(event) => setBonus(event.target.value)}
+      />
+      <button type="submit" className="character-sheet__spell-dice-roll">
+        Roll {formula}
+      </button>
+    </form>
   );
 }
 
@@ -278,6 +337,8 @@ function CharacterSheetSpellsTab({
             </div>
           )}
         </div>
+
+        <SpellDamageRoller />
 
         {/* How many of the levelled spells are ready right now. It warns, it
             never blocks: house rules and features can change the number. */}

@@ -1867,6 +1867,7 @@
 }
 
 .character-sheet__vital--hp {
+  position: relative;
   min-width: 120px;
   border-color: var(--qk-terracotta);
   background-color: var(--qk-terracotta-soft);
@@ -4359,4 +4360,99 @@ a.character-sheet__edit-details {
   .inventory-section .character-sheet__resource-row > .inventory-manage {
     grid-column: 3;
   }
+}
+
+/* "± Damage / Heal": a small link-style button under the HP numbers that
+   opens a little box below the Hit Points card (it floats over what's under
+   it, so the row of stats doesn't jump). */
+.character-sheet__hp-adjust {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qk-terracotta-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.character-sheet__hp-tool {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: min(280px, 90vw);
+  padding: 12px;
+  border: 2px solid var(--qk-terracotta);
+  border-radius: var(--qk-radius-card);
+  background-color: var(--qk-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform: translateX(-50%);
+}
+
+.character-sheet__hp-tool-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qk-text);
+}
+
+.character-sheet__hp-tool-input {
+  width: 100%;
+  min-height: 40px;
+  font-size: 18px;
+}
+
+.character-sheet__hp-tool-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.character-sheet__hp-note {
+  max-width: 220px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--qk-text);
+}
+
+
+/* Spells tab: "Roll damage dice  8 × d6 + 0  [Roll 8d6]". */
+.character-sheet__spell-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.character-sheet__spell-dice select,
+.character-sheet__spell-dice-count {
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-control);
+  background-color: var(--qk-surface);
+  color: var(--qk-text);
+  font: inherit;
+}
+
+.character-sheet__spell-dice-count {
+  width: 4em;
+}
+
+.character-sheet__spell-dice-roll {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--qk-terracotta);
+  border-radius: var(--qk-radius-control);
+  background-color: var(--qk-terracotta-soft);
+  color: var(--qk-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }

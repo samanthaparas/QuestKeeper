@@ -34,6 +34,25 @@ function writeSeen(tableId, seen) {
   }
 }
 
+// Which handouts this person has left open, per table. A handout stays the
+// way they left it (closed stays closed) instead of popping open again
+// whenever the page refreshes or they come back to the tab.
+function readOpen(tableId) {
+  try {
+    return new Set(JSON.parse(window.localStorage.getItem(`qk-handouts-open-${tableId}`) ?? "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeOpen(tableId, open) {
+  try {
+    window.localStorage.setItem(`qk-handouts-open-${tableId}`, JSON.stringify([...open]));
+  } catch {
+    // Not remembered; handouts just start closed next time.
+  }
+}
+
 // "Hidden (only you)", "Shown to everyone" or "Shown to Rook and Billie".
 function recipientNames(handout, players) {
   return (handout.shown_to ?? [])
@@ -278,6 +297,7 @@ function TableHandouts({ tableId, isDm, players = [], onSharedWithEveryone }) {
   const [optionsId, setOptionsId] = useState(null);
   const [chosen, setChosen] = useState([]);
   const [seen, setSeen] = useState(() => readSeen(tableId));
+  const [openIds, setOpenIds] = useState(() => readOpen(tableId));
   const titleId = useId();
   const listRef = useRef(null);
   // A long title shows two lines in a compact card. These track which titles
@@ -381,6 +401,18 @@ function TableHandouts({ tableId, isDm, players = [], onSharedWithEveryone }) {
     }
   }
 
+  // A player opening or closing a handout: remember it, and an opened one
+  // is no longer "New".
+  function handleToggle(id, isOpen) {
+    if (isOpen) markSeen(id);
+    if (openIds.has(id) === isOpen) return;
+    const next = new Set(openIds);
+    if (isOpen) next.add(id);
+    else next.delete(id);
+    setOpenIds(next);
+    writeOpen(tableId, next);
+  }
+
   function markSeen(id) {
     if (seen.has(id)) return;
     const next = new Set(seen).add(id);
@@ -480,8 +512,8 @@ function TableHandouts({ tableId, isDm, players = [], onSharedWithEveryone }) {
             >
               <details
                 className="table-handouts__details"
-                open={isDm ? undefined : !isNew || undefined}
-                onToggle={(event) => event.currentTarget.open && markSeen(handout.id)}
+                open={isDm ? undefined : openIds.has(handout.id)}
+                onToggle={(event) => !isDm && handleToggle(handout.id, event.currentTarget.open)}
               >
                 <summary className="table-handouts__summary">
                   {isDm && <HandoutThumb path={handout.image_path} />}

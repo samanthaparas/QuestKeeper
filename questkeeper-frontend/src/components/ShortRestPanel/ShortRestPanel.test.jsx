@@ -47,6 +47,25 @@ describe("ShortRestPanel", () => {
     expect(onRest).toHaveBeenCalledWith([5, 5]);
   });
 
+  it("Heal me up rolls only as many Hit Dice as it takes to reach full HP", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.99); // d8 -> 8, +2 CON = 10 each
+    const onRest = vi.fn();
+    render(<ShortRestPanel sheet={makeSheet({ current: 15 })} onRest={onRest} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Heal me up (rolls what I need)" }));
+    // 15 -> 25 -> 35 (full at 30): two dice, not all three.
+    expect(onRest).toHaveBeenCalledWith([8, 8]);
+  });
+
+  it("Heal me up stops when the Hit Dice run out", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // d8 -> 1, +2 CON = 3 each
+    const onRest = vi.fn();
+    render(<ShortRestPanel sheet={makeSheet({ current: 1 })} onRest={onRest} onClose={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Heal me up (rolls what I need)" }));
+    expect(onRest).toHaveBeenCalledWith([1, 1, 1]);
+  });
+
   it("suggests spending nothing at full HP", () => {
     render(
       <ShortRestPanel

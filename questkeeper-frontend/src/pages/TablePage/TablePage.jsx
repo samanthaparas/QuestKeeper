@@ -584,6 +584,9 @@ function CombatantSummaryRow({
               {isCurrent && <span className="table-page__tag table-page__tag--turn">Turn</span>}
               {selected && !isCurrent && <span className="table-page__tag table-page__tag--selected">Selected</span>}
               {combatant.away && <span className="table-page__tag table-page__tag--away">Away</span>}
+              {combatActive && (combatant.initiative === null || combatant.initiative === undefined) && (
+                <span className="table-page__tag table-page__tag--call">⚠ Needs initiative</span>
+              )}
               {pendingCalls.length > 0 && (
                 <span className="table-page__tag table-page__tag--call">⚠ Needs your call</span>
               )}
@@ -868,6 +871,9 @@ function CombatantRow({
                 {isMonster && <span className="table-page__tag table-page__tag--monster">Enemy</span>}
                 {combatant.kind === "ally" && <span className="table-page__tag">Ally</span>}
                 {combatant.away && <span className="table-page__tag table-page__tag--away">Away</span>}
+              {combatActive && (combatant.initiative === null || combatant.initiative === undefined) && (
+                <span className="table-page__tag table-page__tag--call">⚠ Needs initiative</span>
+              )}
               </span>
 
               {combatant.attacks_this_turn > 0 && (
@@ -1721,16 +1727,28 @@ function TablePage() {
   async function handleAddCombatants(entry) {
     setActionError("");
     try {
-      for (const name of pieceNames(entry.name, entry.count, entry.pieces)) {
+      // Added during a fight with no initiative typed: roll it (d20 + the
+      // stat block's bonus), or it would sit outside the turn order. A group
+      // ("Wolf" x3) rolls once, like "Same creatures roll together".
+      const rollNow = table.combat_active && (entry.initiative === null || entry.initiative === undefined);
+      const rolled = rollNow
+        ? rollMonsterInitiative(Number(readStatBlock(entry.statBlock).initiativeBonus) || 0).total
+        : entry.initiative;
+      const names = pieceNames(entry.name, entry.count, entry.pieces);
+      for (const name of names) {
         await addCombatant({
           tableId: table.id,
           name,
           maxHp: entry.maxHp,
           kind: entry.kind,
-          initiative: entry.initiative,
+          initiative: rolled,
           armorClass: entry.armorClass,
           statBlock: entry.statBlock,
         });
+      }
+      if (rollNow) {
+        const who = names.length === 1 ? names[0] : `${entry.name} (${names.length})`;
+        await dmLog(table.id, `🎲 ${who} joins the fight with initiative ${rolled}.`).catch(() => {});
       }
 
       // Don't save a second copy of something that is already in the library.

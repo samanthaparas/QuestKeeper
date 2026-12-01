@@ -147,6 +147,19 @@ describe("TableJournal", () => {
     expect(startNextSession).toHaveBeenCalledWith("t1", 2);
   });
 
+  it("filters to just my private notes, or just the table's", async () => {
+    renderJournal();
+    await screen.findByText("The innkeeper is hiding something.");
+
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "private");
+    expect(screen.getByText("The innkeeper is hiding something.")).toBeInTheDocument();
+    expect(screen.queryByText("Recap: you reached Phandalin.")).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "table");
+    expect(screen.getByText("Recap: you reached Phandalin.")).toBeInTheDocument();
+    expect(screen.queryByText("The innkeeper is hiding something.")).not.toBeInTheDocument();
+  });
+
   it("lets a player start the next session if the DM forgets", async () => {
     startNextSession.mockResolvedValueOnce(true);
     renderJournal();

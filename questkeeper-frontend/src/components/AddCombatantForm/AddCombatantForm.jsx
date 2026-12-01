@@ -216,7 +216,7 @@ function AddCombatantForm({ onAdd, onSaveToLibrary, templates = [] }) {
           />
         </label>
         <label className="add-combatant__labeled">
-          <span className="add-combatant__caption">Initiative (optional)</span>
+          <span className="add-combatant__caption">Initiative (optional: rolled for you mid-fight)</span>
           <input
             className="add-combatant__number"
             type="number"
