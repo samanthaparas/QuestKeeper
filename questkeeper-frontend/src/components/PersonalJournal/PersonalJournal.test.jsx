@@ -89,6 +89,30 @@ describe("PersonalJournal", () => {
     expect(addPersonalNote).toHaveBeenCalledWith("c1", { body: "A new chapter", sessionNumber: 41 });
   });
 
+  it("follows the table's session when the character is at a table", async () => {
+    listPersonalNotes.mockResolvedValue([note("n1", 1, "We met Sildar on the road.")]);
+    renderJournal({ table: { id: "t1", name: "Breakfast Club", session: 4 } });
+
+    expect(await screen.findByText("Following Breakfast Club: session 4")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start session/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Session 4/ })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("New note"), "The kraken!");
+    await userEvent.click(screen.getByRole("button", { name: "Add to session 4" }));
+    expect(addPersonalNote).toHaveBeenCalledWith("c1", { body: "The kraken!", sessionNumber: 4 });
+  });
+
+  it("lets the player go back to an earlier session with no notes yet and write in it", async () => {
+    listPersonalNotes.mockResolvedValue([note("n1", 1, "We met Sildar on the road.")]);
+    renderJournal({ table: { id: "t1", name: "Breakfast Club", session: 3 } });
+
+    await screen.findByText("We met Sildar on the road.");
+    await userEvent.selectOptions(screen.getByLabelText("Look back at"), "2");
+    await userEvent.type(screen.getByLabelText("New note"), "Forgot: the bridge collapsed");
+    await userEvent.click(screen.getByRole("button", { name: "Add to session 2" }));
+    expect(addPersonalNote).toHaveBeenCalledWith("c1", { body: "Forgot: the bridge collapsed", sessionNumber: 2 });
+  });
+
   it("starts a first journal at session 1", async () => {
     listPersonalNotes.mockResolvedValue([]);
     renderJournal();

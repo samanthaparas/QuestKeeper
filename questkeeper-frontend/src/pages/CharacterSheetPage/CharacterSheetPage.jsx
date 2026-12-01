@@ -3599,7 +3599,7 @@ function CharacterSheetPage() {
                           name={sheet.name}
                           character={sheet}
                           portraitUrl={sheet.portraitUrl}
-                          table={roller.tableId ? { id: roller.tableId, name: roller.tableName } : null}
+                          table={roller.tableId ? { id: roller.tableId, name: roller.tableName, session: roller.tableSession } : null}
                         />
                       )}
                     </div>
