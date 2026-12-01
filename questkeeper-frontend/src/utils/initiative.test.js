@@ -38,6 +38,33 @@ describe("sortCombatants", () => {
     ]);
   });
 
+  it("puts a companion right after its player, even when someone ties with them", () => {
+    const pippa = makeCombatant({ id: "p", name: "Pippa", initiative: 15, created_at: "2026-10-03T00:00:01Z" });
+    const ash = makeCombatant({ id: "a", name: "Ash", initiative: 15, created_at: "2026-10-03T00:00:02Z" });
+    const fey = makeCombatant({
+      id: "f",
+      name: "Fey Spirit",
+      kind: "ally",
+      initiative: 15,
+      follows_id: "p",
+      created_at: "2026-10-03T00:00:09Z",
+    });
+    const mayhem = makeCombatant({
+      id: "m",
+      name: "Mayhem",
+      kind: "ally",
+      initiative: 15,
+      follows_id: "a",
+      created_at: "2026-10-03T00:00:05Z",
+    });
+    expect(sortCombatants([mayhem, ash, fey, pippa]).map((c) => c.name)).toEqual([
+      "Pippa",
+      "Fey Spirit",
+      "Ash",
+      "Mayhem",
+    ]);
+  });
+
   it("leaves out combatants who have not set an initiative yet", () => {
     const withPending = [...fight, makeCombatant({ name: "Late", initiative: null })];
     expect(sortCombatants(withPending).map((c) => c.name)).not.toContain("Late");

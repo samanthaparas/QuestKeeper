@@ -32,6 +32,16 @@ const column = (table, name) => () => supabase.from(table).select(name).limit(0)
 
 // Newest first: the files most likely not to have been run yet.
 export const DB_CHECKS = [
+  {
+    file: "20261201_companions_in_fights.sql",
+    what: "Bringing companions into a fight",
+    run: column("combatants", "owner_id, follows_id"),
+  },
+  {
+    file: "20261130_players_start_session.sql",
+    what: "Players starting a session and reminding the DM",
+    run: () => supabase.rpc("remind_dm", { p_table_id: NO_TABLE, p_what: "end_fight" }),
+  },
   { file: "20261122_item_gifts.sql", what: "Giving items to another player", run: column("item_gifts", "id, item") },
   {
     file: "20261122_campaign_start_session.sql",

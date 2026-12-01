@@ -80,18 +80,23 @@ function TurnBanner({ combat, onApplyDamage }) {
     }
   }
 
-  // "Your turn, Pippa" / "Ash's turn".
+  // The player's own companion is up (it goes right after them): they run its turn.
+  const isCompanionTurn = Boolean(combat.isCompanionTurn && now);
+
+  // "Your turn, Pippa" / "Your Fey Spirit's turn" / "Ash's turn".
   const turnText = isMyTurn
     ? `Your turn${combat.myCombatant?.name ? `, ${combat.myCombatant.name}` : ""}`
-    : now
-      ? `${now.name}'s turn`
-      : "Combat has started";
+    : isCompanionTurn
+      ? `Your ${now.name}'s turn`
+      : now
+        ? `${now.name}'s turn`
+        : "Combat has started";
 
   return (
     <div className="turn-banner-wrap" ref={wrapRef}>
       <div
         id="turn-banner"
-        className={`turn-banner${isMyTurn ? " turn-banner--mine" : ""}${isNextUp ? " turn-banner--soon" : ""}${
+        className={`turn-banner${isMyTurn || isCompanionTurn ? " turn-banner--mine" : ""}${isNextUp ? " turn-banner--soon" : ""}${
           showDetails ? " turn-banner--details-open" : ""
         }`}
         role="status"
@@ -122,6 +127,11 @@ function TurnBanner({ combat, onApplyDamage }) {
             {isMyTurn && combat.endTurn && (
               <Button variant="secondary" className="turn-banner__end" onClick={handleEndTurn}>
                 End my turn
+              </Button>
+            )}
+            {isCompanionTurn && combat.endTurn && (
+              <Button variant="secondary" className="turn-banner__end" onClick={handleEndTurn}>
+                End {now.name}&apos;s turn
               </Button>
             )}
             {combat.myCombatant && !isAway && (

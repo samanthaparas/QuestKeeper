@@ -122,6 +122,10 @@ export function useTableTurn(characterId) {
     upcoming,
     myCombatant,
     isMyTurn: Boolean(myCombatant && now && now.id === myCombatant.id),
+    // The player's own companions in this fight, and whether it's one's turn
+    // (they can end it, like their own).
+    myCompanions: combat.combatants.filter((combatant) => combatant.owner_id && combatant.owner_id === userId),
+    isCompanionTurn: Boolean(now && now.owner_id && now.owner_id === userId),
     latestEvent: latestGameEvent(combat.events),
     damageRequests: combat.damageRequests,
     refresh,

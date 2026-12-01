@@ -15,6 +15,7 @@ import Concentration from "../../components/Concentration/Concentration";
 import { conditionWord, turnsElapsed, rollNotesFor, tickConditionRounds } from "../../utils/conditions";
 import { countMyTurnsEnded } from "../../utils/initiative";
 import { applyDamageToHitPoints } from "../../utils/attacks";
+import { bringCompanion, dismissCompanion } from "../../utils/tableStore";
 import { getCharacter, saveCharacter } from "../../utils/characterStore";
 import { loadSheet } from "../../utils/loadSheet";
 import { clearSheetCache, writeSheetCache } from "../../utils/sheetCache";
@@ -2030,6 +2031,35 @@ function CharacterSheetPage() {
     );
   }
 
+  // "Bring <companion> into the fight" on a companion card, while this
+  // character's table is fighting. The companion goes in by name, with its
+  // HP and AC (a summon's come from its spell).
+  function companionFight(creature, summonInfo) {
+    if (!tableCombat?.myCombatant) return null;
+    const name = (creature.name || "").trim() || "Companion";
+    const joined = (tableCombat.myCompanions ?? []).find(
+      (combatant) => combatant.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    const hp = summonInfo ? summonInfo.hp : creature.hitPoints;
+    const armorClass = summonInfo ? summonInfo.stats?.armorClass : creature.armorClass;
+    return {
+      inFight: Boolean(joined),
+      onBring: async () => {
+        await bringCompanion(tableCombat.table.id, {
+          name,
+          maxHp: Number(hp?.max) || 0,
+          currentHp: Number(hp?.current ?? hp?.max) || null,
+          armorClass: Number(armorClass) || null,
+        });
+        tableCombat.refresh();
+      },
+      onLeave: async () => {
+        await dismissCompanion(joined.id);
+        tableCombat.refresh();
+      },
+    };
+  }
+
   function handleShortRest(rolls) {
     const shortRest = takeShortRest(sheet, rolls);
     const { summary } = shortRest;
@@ -3323,8 +3353,16 @@ function CharacterSheetPage() {
                       {isAddingCompanion && (
                         <AddCompanionForm onAdd={handleCompanionAdd} onCancel={handleCompanionAddCancel} />
                       )}
-                      {getCompanions(sheet).map((creature, index) => (
+                      {getCompanions(sheet).map((creature, index) => {
+                        // A companion that follows a summon spell (Fable and
+                        // Summon Fey); null for an ordinary one.
+                        const summonInfo = getSummonInfo(
+                          companionView(sheet, creature),
+                          getSpellNumbers(sheet)?.spellAttack ?? proficiencyBonus,
+                        );
+                        return (
                         <CompanionCard
+                          fight={companionFight(creature, summonInfo)}
                           key={creature.id}
                           companion={creature}
                           notes={getCompanionNotes(creature, index === 0 ? sheet.companion : "")}
@@ -3341,19 +3379,15 @@ function CharacterSheetPage() {
                           onAttackUpdate={(attackId, values) => handleCompanionAttackUpdate(creature.id, attackId, values)}
                           onAttackRemove={(attackId) => handleCompanionAttackRemove(creature.id, attackId)}
                           onRemove={() => handleCompanionRemove(creature.id)}
-                          // A companion that follows a summon spell (Fable and
-                          // Summon Fey); null for an ordinary one.
-                          summon={getSummonInfo(
-                            companionView(sheet, creature),
-                            getSpellNumbers(sheet)?.spellAttack ?? proficiencyBonus,
-                          )}
+                          summon={summonInfo}
                           onSummon={(action, payload) =>
                             persistSheet(
                               updateCompanion(sheet, creature.id, (view) => applySummonAction(view, action, payload)),
                             )
                           }
                         />
-                      ))}
+                        );
+                      })}
                     </section>
                   )}
 
