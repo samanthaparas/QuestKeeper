@@ -11,12 +11,25 @@ export const STATUS_LABELS = {
 
 // Highest initiative first. Ties keep a stable order (earliest added first).
 // Combatants with no initiative yet are left out.
+// A player's companion (follows_id: its player's combatant) sorts with its
+// player and right after them, the same as the database's turn_order.
 export function sortCombatants(combatants) {
+  const byId = new Map(combatants.map((combatant) => [combatant.id, combatant]));
+  const leaderOf = (combatant) => (combatant.follows_id && byId.get(combatant.follows_id)) || combatant;
   return combatants
     .filter((combatant) => combatant.initiative !== null)
     .filter((combatant) => combatant.initiative !== undefined)
     .sort((a, b) => {
       if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+      const leaderA = leaderOf(a);
+      const leaderB = leaderOf(b);
+      if (leaderA !== leaderB) {
+        const joined = String(leaderA.created_at).localeCompare(String(leaderB.created_at));
+        if (joined !== 0) return joined;
+        return String(leaderA.id).localeCompare(String(leaderB.id));
+      }
+      // Same group: the player first, then their companions in the order they came.
+      if (Boolean(a.follows_id) !== Boolean(b.follows_id)) return a.follows_id ? 1 : -1;
       return String(a.created_at).localeCompare(String(b.created_at));
     });
 }

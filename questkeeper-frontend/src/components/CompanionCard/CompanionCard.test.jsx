@@ -462,3 +462,31 @@ describe("CompanionCard: weapon pictures", () => {
     expect(document.querySelector('img[src="https://example.test/victory.png"]')).not.toBeNull();
   });
 });
+
+describe("CompanionCard in a fight", () => {
+  it("brings the companion into the fight, then offers to send it away", async () => {
+    const fight = { inFight: false, onBring: vi.fn().mockResolvedValue(undefined), onLeave: vi.fn() };
+    const { rerender } = render(<CompanionCard companion={wolf} ownerName="Ash" fight={fight} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "⚔️ Bring Victory into the fight" }));
+    expect(fight.onBring).toHaveBeenCalled();
+
+    rerender(<CompanionCard companion={wolf} ownerName="Ash" fight={{ ...fight, inFight: true }} />);
+    expect(screen.getByText(/In the fight. It goes right after Ash/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Victory leaves the fight" }));
+    expect(fight.onLeave).toHaveBeenCalled();
+  });
+
+  it("explains when it can't join", async () => {
+    const fight = { inFight: false, onBring: vi.fn().mockRejectedValue(new Error("Join this table first")) };
+    render(<CompanionCard companion={wolf} fight={fight} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "⚔️ Bring Victory into the fight" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Join this table first");
+  });
+
+  it("shows nothing about fights outside one", () => {
+    render(<CompanionCard companion={wolf} />);
+    expect(screen.queryByRole("button", { name: /into the fight/ })).not.toBeInTheDocument();
+  });
+});

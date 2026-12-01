@@ -1141,3 +1141,30 @@ textarea.add-companion__input {
 .companion-card__note-more[hidden] {
   display: none;
 }
+
+/* "Bring Mayhem into the fight" / "In the fight" during a fight. */
+.companion-card__fight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--qk-terracotta);
+  border-radius: var(--qk-radius-control);
+  background-color: var(--qk-terracotta-soft);
+}
+
+.companion-card__fight-note {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--qk-text);
+}
+
+.companion-card__fight-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--qk-danger);
+  font-size: 14px;
+}

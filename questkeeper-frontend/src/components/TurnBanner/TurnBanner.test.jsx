@@ -31,6 +31,20 @@ function makeCombat(overrides = {}) {
 describe("TurnBanner", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("lets the player end their own companion's turn", async () => {
+    const endTurn = vi.fn().mockResolvedValue(undefined);
+    const combat = makeCombat({
+      now: { id: "c-fey", name: "Fey Spirit", kind: "ally", owner_id: "me" },
+      isCompanionTurn: true,
+      endTurn,
+    });
+    render(<TurnBanner combat={combat} onApplyDamage={vi.fn()} />);
+
+    expect(screen.getByText("Your Fey Spirit's turn")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "End Fey Spirit's turn" }));
+    expect(endTurn).toHaveBeenCalled();
+  });
+
   it("renders nothing when there is no fight", () => {
     const { container } = render(<TurnBanner combat={null} onApplyDamage={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();

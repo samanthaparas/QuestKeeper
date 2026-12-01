@@ -89,6 +89,26 @@ export async function leaveTable(tableId) {
   unwrap(await supabase.rpc("leave_table", { p_table_id: tableId }));
 }
 
+// A player's companion or summon joins the fight: it shares the player's
+// initiative and goes right after them (20261201_companions_in_fights.sql).
+// Returns its new combatant id.
+export async function bringCompanion(tableId, { name, maxHp, currentHp = null, armorClass = null }) {
+  return unwrap(
+    await supabase.rpc("bring_companion", {
+      p_table_id: tableId,
+      p_name: name,
+      p_max_hp: maxHp,
+      p_current_hp: currentHp,
+      p_armor_class: armorClass,
+    }),
+  );
+}
+
+// Sends a companion away again (its player or the DM).
+export async function dismissCompanion(combatantId) {
+  unwrap(await supabase.rpc("dismiss_companion", { p_combatant_id: combatantId }));
+}
+
 // A player's nudge to the DM: "end_fight" or "start_session". It lands in the
 // activity log and pops up on the DM's screen. Returns false if the same
 // reminder already went out in the last minute.

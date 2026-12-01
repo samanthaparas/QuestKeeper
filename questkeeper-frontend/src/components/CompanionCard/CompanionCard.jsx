@@ -618,6 +618,48 @@ function CompanionNotes({ name, notes, onChange, isEditing = false }) {
   );
 }
 
+// "Bring Mayhem into the fight": adds the companion to the table's turn
+// order, right after its player (who runs its turn). Once it's in, "Leave the
+// fight" sends it away again.
+function FightJoin({ name, ownerName, fight }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function act(action) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (failure) {
+      setError(failure.message ?? "That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="companion-card__fight">
+      {fight.inFight ? (
+        <>
+          <p className="companion-card__fight-note">
+            ⚔️ In the fight. It goes right after {ownerName || "you"}; end its turn from the banner at the top.
+          </p>
+          <Button variant="secondary" disabled={busy} onClick={() => act(fight.onLeave)}>
+            {name} leaves the fight
+          </Button>
+        </>
+      ) : (
+        <Button disabled={busy} onClick={() => act(fight.onBring)}>
+          ⚔️ Bring {name} into the fight
+        </Button>
+      )}
+      {error && (
+        <p className="companion-card__fight-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function CompanionCard({
   companion,
   notes = [],
@@ -643,6 +685,9 @@ function CompanionCard({
   // Just added: the card opens unlocked with its name box ready to type in,
   // so setting it up doesn't mean hunting for "Edit stats".
   isNew = false,
+  // During a fight at the character's table: { inFight, onBring, onLeave }.
+  // null when there's no fight (nothing about fights shows).
+  fight = null,
 }) {
   const [isEditing, setIsEditing] = useState(isNew);
   const nameInput = useRef(null);
@@ -864,6 +909,10 @@ function CompanionCard({
             </p>
           )}
         </div>
+      )}
+
+      {fight && !isBlank && (!isSummon || present) && (
+        <FightJoin name={name} ownerName={ownerName} fight={fight} />
       )}
 
       {isSummon ? (

@@ -273,3 +273,102 @@ do $$ begin
     raise exception 'FAILED: the reminder did not reach the activity log';
   end if;
 end $$;
+
+-- Companions: a player brings one into the fight; it shares their initiative,
+-- goes right after them, and the player can end its turn and send it away.
+-- Nobody else's player can.
+reset role;
+update public.game_tables
+   set combat_active = true, round = 1, current_combatant_id = '00000000-0000-0000-0000-0000000000a3'
+ where id = '00000000-0000-0000-0000-0000000000c1';
+update public.combatants set initiative = 15, away = false where id = '00000000-0000-0000-0000-0000000000a3'; -- Pippa
+update public.combatants set initiative = 15, away = false where id = '00000000-0000-0000-0000-0000000000b3'; -- Billie
+update public.combatants set initiative = 10, status = 'healthy' where id = '00000000-0000-0000-0000-0000000000e3'; -- bear
+
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000000e1';
+do $$ begin
+  begin
+    perform public.bring_companion('00000000-0000-0000-0000-0000000000c1', 'Sneaky', 10);
+    raise exception 'FAILED: someone outside the table brought a companion';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+
+set test.uid = :pippa;
+select public.bring_companion('00000000-0000-0000-0000-0000000000c1', 'Fey Spirit', 30, 30, 12) \gset fey_
+do $$ begin
+  begin
+    perform public.bring_companion('00000000-0000-0000-0000-0000000000c1', 'Fey Spirit', 30);
+    raise exception 'FAILED: the same companion joined twice';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+
+reset role;
+do $$
+declare v_order uuid[]; v_fey uuid;
+begin
+  select id into v_fey from public.combatants where name = 'Fey Spirit';
+  v_order := public.turn_order('00000000-0000-0000-0000-0000000000c1');
+  -- Pippa joined before Billie, so: Pippa, her Fey Spirit, Billie, the bear.
+  if v_order[1] <> '00000000-0000-0000-0000-0000000000a3' or v_order[2] <> v_fey
+     or v_order[3] <> '00000000-0000-0000-0000-0000000000b3' then
+    raise exception 'FAILED: the companion is not right after its player (%)', v_order;
+  end if;
+  if (select initiative from public.combatants where id = v_fey) <> 15 then
+    raise exception 'FAILED: the companion did not share its player''s initiative';
+  end if;
+  if (select max_hp from public.combatant_secrets where combatant_id = v_fey) <> 30 then
+    raise exception 'FAILED: the companion''s HP was not kept for the DM';
+  end if;
+end $$;
+
+-- Billie can't end Pippa's companion's turn; Pippa can end both of hers.
+set role authenticated;
+set test.uid = :pippa;
+select public.end_my_turn('00000000-0000-0000-0000-0000000000c1');
+set test.uid = :billie;
+do $$ begin
+  begin
+    perform public.end_my_turn('00000000-0000-0000-0000-0000000000c1');
+    raise exception 'FAILED: another player ended someone''s companion''s turn';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+  begin
+    perform public.dismiss_companion((select id from public.combatants where name = 'Fey Spirit'));
+    raise exception 'FAILED: another player sent someone''s companion away';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :pippa;
+select public.end_my_turn('00000000-0000-0000-0000-0000000000c1');
+reset role;
+do $$ begin
+  if (select current_combatant_id from public.game_tables where id = '00000000-0000-0000-0000-0000000000c1')
+     <> '00000000-0000-0000-0000-0000000000b3' then
+    raise exception 'FAILED: ending the companion''s turn did not pass it to the next one';
+  end if;
+end $$;
+
+-- Pippa's initiative changes, and the companion's follows; then she sends it away.
+update public.combatants set initiative = 18 where id = '00000000-0000-0000-0000-0000000000a3';
+do $$ begin
+  if (select initiative from public.combatants where name = 'Fey Spirit') <> 18 then
+    raise exception 'FAILED: the companion''s initiative did not follow its player';
+  end if;
+end $$;
+set role authenticated;
+set test.uid = :pippa;
+select public.dismiss_companion((select id from public.combatants where name = 'Fey Spirit'));
+reset role;
+do $$ begin
+  if exists (select 1 from public.combatants where name = 'Fey Spirit') then
+    raise exception 'FAILED: the companion was not sent away';
+  end if;
+end $$;
+update public.game_tables set combat_active = false, current_combatant_id = null where id = '00000000-0000-0000-0000-0000000000c1';
