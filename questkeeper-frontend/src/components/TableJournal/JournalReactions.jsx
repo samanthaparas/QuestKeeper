@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { REACTIONS, describeNames } from "../../utils/journalReactions";
+import "./TableJournal.css";
 
-// The reactions under one journal note: a small chip per reaction given
+// The reactions under one journal note (or message): a small chip per reaction given
 // ("❤️ 2"), and a "React" button that opens the five choices. Tap a chip or a
 // choice to add yours; tap your own again to take it back.
 //

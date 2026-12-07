@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  addMessageReaction,
   getMessageImageUrl,
+  listMessageReactions,
   listMessages,
   markConversationRead,
+  removeMessageReaction,
   sendMessage,
+  subscribeToMessageReactions,
   uploadMessageImage,
-  validateMessageImage,
+  validateAttachment,
 } from "../../utils/messageStore";
+import { ATTACHMENT_ACCEPT, isPdfPath, pdfName } from "../../utils/attachments";
+import JournalReactions from "../TableJournal/JournalReactions";
+import { summarizeReactions, toggleReaction } from "../../utils/journalReactions";
 import { messageTime, personName, readReceipt, whoCanSee } from "./messageLabels";
 import ImageLightbox from "../ImageLightbox/ImageLightbox";
 import StatusNote from "../StatusNote/StatusNote";
@@ -17,7 +24,8 @@ import { shrinkImage } from "../../utils/portraits";
 const RECEIPT_CHECK_MS = 10000;
 
 // One conversation: its messages (yours on the right), who can see it, and
-// a box to write in, with an optional picture (a map, a handout).
+// a box to write in, with an optional picture or PDF (a map, a handout).
+// Other people's messages can be reacted to, like journal notes.
 //
 // version: goes up when any new message arrives at the table, so this
 // fetches again. onRead: called after marking it read (to clear the badge).
@@ -103,16 +111,61 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
     atBottom.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
   }
 
+  // Reactions on these messages; null until loaded, or if the reactions
+  // migration hasn't been run yet (then reactions simply don't show). They're
+  // kept with the message's id as entry_id, the shape journal reactions use.
+  const [reactions, setReactions] = useState(null);
+  const loadReactions = useCallback(() => {
+    return Promise.resolve()
+      .then(() => listMessageReactions(conversationId))
+      .then((found) =>
+        setReactions(Array.isArray(found) ? found.map((item) => ({ ...item, entry_id: item.message_id })) : null),
+      )
+      .catch(() => setReactions(null));
+  }, [conversationId]);
+  useEffect(() => {
+    loadReactions();
+  }, [loadReactions, version]);
+  useEffect(() => {
+    // If live updates can't start, a new message still refreshes them.
+    try {
+      return subscribeToMessageReactions(conversationId, loadReactions);
+    } catch {
+      return undefined;
+    }
+  }, [conversationId, loadReactions]);
+
+  // Add or take back one of your reactions: shown at once, then saved.
+  async function toggleMyReaction(message, emoji) {
+    const had = (reactions ?? []).some(
+      (item) => item.entry_id === message.id && item.emoji === emoji && item.user_id === myId,
+    );
+    setReactions((current) => toggleReaction(current, { entryId: message.id, emoji, userId: myId }));
+    try {
+      if (had) await removeMessageReaction(message.id, emoji, myId);
+      else await addMessageReaction(message, emoji, conversation?.tableId);
+    } catch {
+      setError("Couldn't save that reaction. Try again in a moment.");
+      loadReactions();
+    }
+  }
+  const namedReactions = (reactions ?? []).map((item) => ({
+    ...item,
+    reactor_name: personName(people, item.user_id, myId),
+  }));
+
   // The attached picture's preview link is let go when it's replaced.
   useEffect(() => {
     if (!preview) return undefined;
     return () => URL.revokeObjectURL?.(preview);
   }, [preview]);
 
-  // Attaches a picture (or clears it), with its preview.
+  // Attaches a picture or PDF (or clears it); a picture gets a preview.
   function setAttached(next) {
     setFile(next);
-    setPreview(next && typeof URL.createObjectURL === "function" ? URL.createObjectURL(next) : null);
+    setPreview(
+      next?.type?.startsWith("image/") && typeof URL.createObjectURL === "function" ? URL.createObjectURL(next) : null,
+    );
   }
 
   // Your newest message and who has seen it. While someone hasn't, check
@@ -126,13 +179,13 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
     return () => clearInterval(timer);
   }, [waitingToBeSeen, onRead]);
 
-  // Attaches a picture from the picker, a paste or a drop: big ones are
+  // Attaches a file from the picker, a paste or a drop: big pictures are
   // shrunk first, then checked.
   async function attachFile(chosen) {
     if (!chosen) return;
     setError("");
     const ready = await shrinkImage(chosen);
-    const problem = validateMessageImage(ready);
+    const problem = validateAttachment(ready);
     setError(problem ?? "");
     setAttached(problem ? null : ready);
   }
@@ -160,7 +213,9 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
   }
 
   function handleDrop(event) {
-    const dropped = [...(event.dataTransfer?.files ?? [])].find((entry) => entry.type.startsWith("image/"));
+    const dropped = [...(event.dataTransfer?.files ?? [])].find(
+      (entry) => entry.type.startsWith("image/") || entry.type === "application/pdf",
+    );
     setIsDragging(false);
     if (!dropped) return;
     event.preventDefault();
@@ -227,8 +282,20 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
                 {personName(people, message.sender_id, myId)} · {messageTime(message.created_at)}
                 {isNew && <span className="table-messages__new-chip"> · New</span>}
               </span>
-              {message.image_path && <MessageImage path={message.image_path} />}
+              {message.image_path &&
+                (isPdfPath(message.image_path) ? (
+                  <MessagePdf path={message.image_path} />
+                ) : (
+                  <MessageImage path={message.image_path} />
+                ))}
               {message.body && <p className="table-messages__text">{message.body}</p>}
+              {reactions && (
+                <JournalReactions
+                  summary={summarizeReactions(namedReactions, message.id, myId)}
+                  canReact={!mine}
+                  onToggle={(emoji) => toggleMyReaction(message, emoji)}
+                />
+              )}
               {/* Under your newest message: who has seen it. */}
               {mine && message.id === myLatest?.id && receipt && (
                 <span className="table-messages__receipt">{receipt.text}</span>
@@ -256,7 +323,8 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
         {file && (
           <p className="table-messages__attached">
             {preview && <img className="table-messages__attached-preview" src={preview} alt="" />}
-            Picture: {file.name} ({(file.size / (1024 * 1024)).toFixed(1)} MB){" "}
+            {file.type === "application/pdf" ? "PDF" : "Picture"}: {file.name} (
+            {(file.size / (1024 * 1024)).toFixed(1)} MB){" "}
             <button type="button" className="table-messages__link" onClick={() => setAttached(null)}>
               Remove
             </button>
@@ -280,13 +348,13 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
           <input
             ref={fileRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept={ATTACHMENT_ACCEPT}
             className="table-messages__file"
-            aria-label="Add a picture"
+            aria-label="Add a picture or PDF"
             onChange={chooseFile}
           />
           <button type="button" className="table-messages__secondary" onClick={() => fileRef.current?.click()}>
-            Add a picture
+            Add a picture or PDF
           </button>
           <button
             type="submit"
@@ -298,6 +366,31 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
         </div>
       </form>
     </div>
+  );
+}
+
+// A PDF from a message: its name, opening in a new tab through a private,
+// short-lived link.
+function MessagePdf({ path }) {
+  const [url, setUrl] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let ignore = false;
+    getMessageImageUrl(path)
+      .then((found) => !ignore && setUrl(found))
+      .catch(() => !ignore && setFailed(true));
+    return () => {
+      ignore = true;
+    };
+  }, [path]);
+
+  if (failed) return <p className="table-messages__empty">Couldn't load this PDF.</p>;
+  if (!url) return <p className="table-messages__empty">Loading PDF...</p>;
+  return (
+    <a className="table-messages__pdf" href={url} target="_blank" rel="noreferrer">
+      📄 {pdfName(path)}
+    </a>
   );
 }
 

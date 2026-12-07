@@ -1,5 +1,5 @@
 import { supabase } from "./supabaseClient";
-import { validateMessageImage } from "./messageStore";
+import { validateAttachment } from "./messageStore";
 
 // Handouts live in Supabase (see 20261015_table_handouts.sql). The database
 // only ever gives a player the handouts revealed to them, so a hidden one
@@ -14,8 +14,8 @@ function unwrap({ data, error }) {
   return data;
 }
 
-// Same rules as message pictures: PNG, JPG, WebP or GIF under 5 MB.
-export const validateHandoutImage = validateMessageImage;
+// Same rules as message attachments: a picture under 5 MB, or a PDF under 20 MB.
+export const validateHandoutImage = validateAttachment;
 
 export async function listHandouts(tableId) {
   return unwrap(

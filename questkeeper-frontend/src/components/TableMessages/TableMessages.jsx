@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMessages } from "../../hooks/useMessages";
 import { startConversation } from "../../utils/messageStore";
+import { isPdfPath } from "../../utils/attachments";
 import ConversationThread from "./ConversationThread";
 import StatusNote from "../StatusNote/StatusNote";
 import { conversationTitle, joinNames, personName } from "./messageLabels";
@@ -274,7 +275,9 @@ function ConversationList({ conversations, showTable, tableName, peopleAt, myId,
             const last = conversation.lastMessage;
             const title = conversationTitle(conversation, people, myId);
             const preview = last
-              ? `${personName(people, last.sender_id, myId)}: ${last.body || "Sent a picture"}`
+              ? `${personName(people, last.sender_id, myId)}: ${
+                  last.body || (isPdfPath(last.image_path) ? "Sent a PDF" : "Sent a picture")
+                }`
               : "No messages yet";
             const table = showTable ? tableName(conversation.tableId) : null;
             return (
