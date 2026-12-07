@@ -2085,3 +2085,36 @@ describe("companion HP in a fight", () => {
     expect(setCompanionHp).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the Damage / Heal box and health bar", () => {
+  it("closes when you click somewhere else, or press Escape", async () => {
+    const user = userEvent.setup();
+    renderSheet(makeSheet());
+
+    const button = await screen.findByRole("button", { name: "± Damage / Heal" });
+    await user.click(button);
+    await user.type(screen.getByLabelText("How much?"), "5");
+    expect(screen.getByLabelText("How much?")).toBeInTheDocument();
+    await user.click(document.body);
+    expect(screen.queryByLabelText("How much?")).not.toBeInTheDocument();
+
+    await user.click(button);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("How much?")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [20, "var(--qk-moss)"],
+    [15, "var(--qk-moss)"],
+    [10, "var(--qk-warning)"],
+    [4, "var(--qk-danger)"],
+  ])("colours the bar for %i of 20 hit points", async (current, color) => {
+    const sheet = makeSheet();
+    sheet.combat.hitPoints = { max: 20, current, temporary: 0 };
+    const { container } = renderSheet(sheet);
+
+    await screen.findByLabelText("Current HP");
+    expect(container.querySelector(".character-sheet__hp-bar > span").style.backgroundColor).toBe(color);
+  });
+});
+

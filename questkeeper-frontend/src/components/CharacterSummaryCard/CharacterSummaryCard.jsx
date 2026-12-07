@@ -18,6 +18,7 @@ import {
   countPreparedSpells,
   countsTowardSpellsKnown,
   isSpellPrepared,
+  hpBarColor,
 } from "../../utils/characterSheet";
 import { describeDamageParts, getActiveEffects, getEffectiveAttack, getOnHitFeatures } from "../../utils/combatEffects";
 import { getPassiveScore, getSenses, toCompanionRow } from "../../utils/partyStrip";
@@ -625,7 +626,7 @@ function CharacterSummaryCard({ sheet, playerName, bannedChoices = [] }) {
               role="img"
               aria-label={`${hpPercent} percent of hit points`}
             >
-              <span style={{ width: `${hpPercent}%` }} />
+              <span style={{ width: `${hpPercent}%`, backgroundColor: hpBarColor(hpPercent) }} />
             </span>
             {dying && (
               <span className="character-summary__slots">

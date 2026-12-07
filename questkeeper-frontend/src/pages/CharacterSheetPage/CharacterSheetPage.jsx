@@ -129,6 +129,7 @@ import {
   getOptionalClassFeatures,
   describeOptionSwitch,
   switchOptionalFeature,
+  hpBarColor,
 } from "../../utils/characterSheet";
 import LevelUpWizard from "../../components/LevelUpWizard/LevelUpWizard";
 import Button from "../../components/Button/Button";
@@ -303,6 +304,22 @@ function CharacterSheetPage() {
   // The "± Damage / Heal" box by Hit Points: type 25, tap Take damage, and
   // the sheet does the math (temporary HP goes first).
   const [hpToolOpen, setHpToolOpen] = useState(false);
+  useEffect(() => {
+    if (!hpToolOpen) return undefined;
+    function closeOnOutside(event) {
+      // The button that opens it closes it by itself.
+      if (!event.target.closest?.(".character-sheet__hp-tool, .character-sheet__hp-adjust")) setHpToolOpen(false);
+    }
+    function closeOnEscape(event) {
+      if (event.key === "Escape") setHpToolOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [hpToolOpen]);
   const [hpAmount, setHpAmount] = useState("");
   const [hpNote, setHpNote] = useState("");
   const [concentrationCheck, setConcentrationCheck] = useState(null);
@@ -2213,6 +2230,10 @@ function CharacterSheetPage() {
   }
 
   const proficiencyBonus = getProficiencyBonus(sheet.level);
+  // How full the health bar under the HP numbers is.
+  const maxHp = sheet.combat?.hitPoints?.max ?? 0;
+  const hpPercent =
+    maxHp > 0 ? Math.round(Math.max(0, Math.min(1, (sheet.combat.hitPoints.current ?? 0) / maxHp)) * 100) : 0;
   // The Constitution save, for keeping concentration after damage.
   const conSave = getSaveModifier(
     sheet.abilityScores.constitution,
@@ -2718,9 +2739,6 @@ function CharacterSheetPage() {
                           event.preventDefault();
                           applyHpTool("damage");
                         }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape") setHpToolOpen(false);
-                        }}
                       >
                         <label className="character-sheet__hp-tool-label" htmlFor="hp-tool-amount">
                           How much?
@@ -2755,9 +2773,8 @@ function CharacterSheetPage() {
                       <span className="character-sheet__hp-bar" aria-hidden="true">
                         <span
                           style={{
-                            width: `${Math.round(
-                              Math.max(0, Math.min(1, (combat.hitPoints.current ?? 0) / combat.hitPoints.max)) * 100,
-                            )}%`,
+                            width: `${hpPercent}%`,
+                            backgroundColor: hpBarColor(hpPercent),
                           }}
                         />
                       </span>

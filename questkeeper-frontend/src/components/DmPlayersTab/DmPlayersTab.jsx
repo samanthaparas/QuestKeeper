@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import CharacterAvatar from "../CharacterAvatar/CharacterAvatar";
 import CharacterSummaryCard, { AcShield } from "../CharacterSummaryCard/CharacterSummaryCard";
 import { toPartyRow } from "../../utils/partyStrip";
+import { hpBarColor } from "../../utils/characterSheet";
 import "./DmPlayersTab.css";
 
 // True while the element actually has more to scroll than fits. A scroll area
@@ -129,7 +130,7 @@ function DmPlayersTab({
                             className={`dm-players__bar${row.health === "bloodied" || row.health === "down" ? " dm-players__bar--low" : ""}`}
                             aria-hidden="true"
                           >
-                            <span style={{ width: `${row.hpPercent}%` }} />
+                            <span style={{ width: `${row.hpPercent}%`, backgroundColor: hpBarColor(row.hpPercent) }} />
                           </span>
                           <span className="dm-players__pick-hp">
                             {row.hp.current}/{row.hp.max} HP

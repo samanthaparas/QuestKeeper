@@ -63,7 +63,7 @@ import {
   hasActiveNudge,
   nudgeMessage,
 } from "../../utils/tableGuidance";
-import { formatModifier, getAbilityModifier, rollDie } from "../../utils/characterSheet";
+import { formatModifier, getAbilityModifier, rollDie, hpBarColor } from "../../utils/characterSheet";
 import { toPartyRow } from "../../utils/partyStrip";
 import { shouldReduceMotion } from "../../utils/motionPreference";
 import Button from "../../components/Button/Button";
@@ -119,8 +119,8 @@ const PLAYER_TABS = [
 
 // The open tab is remembered per table, separately for the DM and players.
 
-// How full a monster's HP bar is (0-100), and its colour: green above half,
-// red at half or below (bloodied), grey when down.
+// How full a monster's HP bar is (0-100), and whether it's healthy, bloodied
+// (half or below) or down. The bar's colour comes from hpBarColor.
 function hpBarPercent(hp) {
   return Math.max(0, Math.min(100, Math.round((hp.current_hp / hp.max_hp) * 100)));
 }
@@ -614,7 +614,7 @@ function CombatantSummaryRow({
               {stats.current_hp}/{stats.max_hp} HP{stats.armor_class ? ` · AC ${stats.armor_class}` : ""}
               {stats.max_hp > 0 && (
                 <span className={`table-page__hp-bar table-page__hp-bar--${hpBarLevel(stats)}`} aria-hidden="true">
-                  <span className="table-page__hp-bar-fill" style={{ width: `${hpBarPercent(stats)}%` }} />
+                  <span className="table-page__hp-bar-fill" style={{ width: `${hpBarPercent(stats)}%`, backgroundColor: hpBarColor(hpBarPercent(stats)) }} />
                 </span>
               )}
             </span>
@@ -906,7 +906,7 @@ function CombatantRow({
                     >
                       <span
                         className="table-page__hp-bar-fill"
-                        style={{ width: `${hpBarPercent(hp)}%` }}
+                        style={{ width: `${hpBarPercent(hp)}%`, backgroundColor: hpBarColor(hpBarPercent(hp)) }}
                       />
                     </span>
                   )}

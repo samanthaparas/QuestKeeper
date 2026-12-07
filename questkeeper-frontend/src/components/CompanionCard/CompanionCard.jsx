@@ -20,6 +20,7 @@ import {
   companionHeadingId,
   ordinalLevel,
   SUMMON_TEMPLATES,
+  hpBarColor,
 } from "../../utils/characterSheet";
 import "./CompanionCard.css";
 
@@ -874,7 +875,9 @@ function CompanionCard({
             {/* A slim bar under the numbers (the numbers say it in words). */}
             {hp.max > 0 && (
               <span className="companion-card__hp-bar" aria-hidden="true">
-                <span style={{ width: `${Math.round(hpShare * 100)}%` }} />
+                <span
+                  style={{ width: `${Math.round(hpShare * 100)}%`, backgroundColor: hpBarColor(Math.round(hpShare * 100)) }}
+                />
               </span>
             )}
           </label>
