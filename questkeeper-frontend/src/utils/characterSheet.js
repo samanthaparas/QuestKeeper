@@ -4094,3 +4094,26 @@ export function markOptionalFeaturesSeen(sheet) {
   if (fresh.length === 0) return sheet;
   return { ...sheet, optionalFeaturesSeen: [...(sheet.optionalFeaturesSeen ?? []), ...fresh] };
 }
+
+// The name a companion goes into a fight under (see companionFight on the character sheet page).
+export function companionFightName(creature) {
+  return (creature.name || "").trim() || "Companion";
+}
+
+// The sheet with one companion's current HP set to hp, or the very same sheet
+// if it already has that number. A summon at 0 HP ends, as its spell says.
+export function withCompanionCurrentHp(sheet, creature, hp) {
+  const summonInfo = getSummonInfo(companionView(sheet, creature));
+  if (summonInfo) {
+    if (!summonInfo.present || Number(summonInfo.hp?.current) === hp) return sheet;
+    return updateCompanion(sheet, creature.id, (view) => applySummonAction(view, "hp", { value: hp }));
+  }
+  const hitPoints = creature.hitPoints ?? {};
+  const max = Number(hitPoints.max) || 0;
+  const value = max > 0 ? Math.min(hp, max) : hp;
+  if (Number(hitPoints.current) === value) return sheet;
+  return updateCompanion(sheet, creature.id, (view) => ({
+    ...view,
+    companionCreature: { ...view.companionCreature, hitPoints: { ...hitPoints, current: value } },
+  }));
+}
