@@ -4117,3 +4117,11 @@ export function withCompanionCurrentHp(sheet, creature, hp) {
     companionCreature: { ...view.companionCreature, hitPoints: { ...hitPoints, current: value } },
   }));
 }
+
+// The colour of every health bar: green from 75% up, red at 20% or less, and
+// orange in between. percent is how full the bar is, 0 to 100.
+export function hpBarColor(percent) {
+  if (percent >= 75) return "var(--qk-moss)";
+  if (percent <= 20) return "var(--qk-danger)";
+  return "var(--qk-warning)";
+}

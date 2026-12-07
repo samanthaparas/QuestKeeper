@@ -1,6 +1,7 @@
 import RuleTerm from "../RulesText/RuleTerm";
 import { conditionWord } from "../../utils/conditions";
 import CharacterAvatar from "../CharacterAvatar/CharacterAvatar";
+import { hpBarColor } from "../../utils/characterSheet";
 import "./PartyStrip.css";
 
 const HEALTH_LABELS = { bloodied: "Bloodied", down: "Down" };
@@ -90,7 +91,7 @@ function PartyStrip({ rows, onSelect, selectedId, compact = false, hideStatusFor
             </span>
             {/* The bar is decoration; the numbers above say the same thing. */}
             <span className="party-strip__bar" aria-hidden="true">
-              <span className="party-strip__bar-fill" style={{ width: `${row.hpPercent}%` }} />
+              <span className="party-strip__bar-fill" style={{ width: `${row.hpPercent}%`, backgroundColor: hpBarColor(row.hpPercent) }} />
             </span>
           </div>
 
@@ -214,7 +215,7 @@ function PartyStrip({ rows, onSelect, selectedId, compact = false, hideStatusFor
                 )}
               </span>
               <span className="party-strip__bar party-strip__companion-bar" aria-hidden="true">
-                <span className="party-strip__bar-fill" style={{ width: `${companion.hpPercent}%` }} />
+                <span className="party-strip__bar-fill" style={{ width: `${companion.hpPercent}%`, backgroundColor: hpBarColor(companion.hpPercent) }} />
               </span>
               <span className="party-strip__ac">
                 <span className="party-strip__label">AC</span> {companion.armorClass}

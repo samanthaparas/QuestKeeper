@@ -5,6 +5,7 @@ import { conditionWord } from "../../utils/conditions";
 import { toPartyRow } from "../../utils/partyStrip";
 import "./PlayerCharacterCard.css";
 import InlineLoading from "../StatusNote/InlineLoading";
+import { hpBarColor } from "../../utils/characterSheet";
 
 const HEALTH_LABELS = { bloodied: "Bloodied", down: "Down" };
 
@@ -52,7 +53,7 @@ function PlayerCharacterCard({ sheet, characterId }) {
           {HEALTH_LABELS[row.health] && <strong> · {HEALTH_LABELS[row.health]}</strong>}
         </span>
         <span className="player-card__bar" aria-hidden="true">
-          <span className="player-card__bar-fill" style={{ width: `${row.hpPercent}%` }} />
+          <span className="player-card__bar-fill" style={{ width: `${row.hpPercent}%`, backgroundColor: hpBarColor(row.hpPercent) }} />
         </span>
       </div>
 
