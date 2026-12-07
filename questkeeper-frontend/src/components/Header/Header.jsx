@@ -5,6 +5,7 @@ import { signOut } from "../../utils/auth";
 import Navigation from "./Navigation/Navigation";
 import QuickJump from "../QuickJump/QuickJump";
 import TableMessages from "../TableMessages/TableMessages";
+import NotificationBell from "../NotificationBell/NotificationBell";
 import logoIcon from "../../assets/brand/questkeeper-book-logo-64.png";
 import "./Header.css";
 
@@ -46,8 +47,9 @@ function Header() {
         {/* Search, with the "/" and ⌘K shortcuts. */}
         <QuickJump />
 
-        {/* Secret messages (when signed in), then Log In / Log Out. */}
+        {/* Reactions to you and secret messages (when signed in), then Log In / Log Out. */}
         <div className="header__account">
+          {user && <NotificationBell userId={user.id} key={user.id} />}
           {user && <TableMessages myId={user.id} />}
           {!isLoading &&
             (user ? (

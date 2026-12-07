@@ -20,7 +20,12 @@ vi.mock("../../utils/messageStore", () => ({
   uploadMessageImage: vi.fn(),
   getMessageImageUrl: vi.fn(),
   subscribeToMessages: vi.fn(() => () => {}),
-  validateMessageImage: (file) => (file.type.startsWith("image/") ? null : "Pictures can be PNG, JPG, WebP or GIF."),
+  validateAttachment: (file) =>
+    file.type.startsWith("image/") || file.type === "application/pdf" ? null : "Files can be PNG, JPG, WebP, GIF or PDF.",
+  listMessageReactions: vi.fn().mockResolvedValue([]),
+  addMessageReaction: vi.fn().mockResolvedValue(),
+  removeMessageReaction: vi.fn().mockResolvedValue(),
+  subscribeToMessageReactions: vi.fn(() => () => {}),
 }));
 
 const ME = "me";
@@ -120,22 +125,59 @@ describe("TableMessages", () => {
     await waitFor(() => expect(store.markConversationRead).toHaveBeenCalledWith("c1"));
   });
 
-  it("only takes pictures", async () => {
+  it("only takes pictures and PDFs", async () => {
     store.listConversations.mockResolvedValue([
       { id: "c1", tableId: "t1", everyone: true, memberIds: [], unread: 0, lastMessage: null },
     ]);
     const drawer = await openDrawer();
     await userEvent.click(within(drawer).getByRole("button", { name: /Everyone at the table/ }));
 
-    const input = within(drawer).getByLabelText("Add a picture");
+    const input = within(drawer).getByLabelText("Add a picture or PDF");
     fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt", { type: "text/plain" })] } });
-    expect(await within(drawer).findByRole("alert")).toHaveTextContent("PNG, JPG, WebP or GIF");
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("PNG, JPG, WebP, GIF or PDF");
 
     fireEvent.change(input, { target: { files: [new File(["x"], "map.png", { type: "image/png" })] } });
     expect(await within(drawer).findByText(/Picture: map.png/)).toBeInTheDocument();
     store.uploadMessageImage.mockResolvedValue("c1/abc.png");
     await userEvent.click(within(drawer).getByRole("button", { name: "Send" }));
     expect(store.sendMessage).toHaveBeenCalledWith("c1", { body: "", imagePath: "c1/abc.png" });
+  });
+
+  it("shares a PDF, and shows one as a link with its name", async () => {
+    store.listConversations.mockResolvedValue([
+      { id: "c1", tableId: "t1", everyone: true, memberIds: [], unread: 0, lastMessage: null },
+    ]);
+    store.listMessages.mockResolvedValue([
+      { id: "m1", conversation_id: "c1", sender_id: "p2", body: "", image_path: "c1/0f8fad5b-d9cb-469f-a165-70867728950e-clues.pdf", created_at: "2026-12-07T20:00:00Z" },
+    ]);
+    store.getMessageImageUrl.mockResolvedValue("https://example.test/clues.pdf");
+    const drawer = await openDrawer();
+    await userEvent.click(within(drawer).getByRole("button", { name: /Everyone at the table/ }));
+    expect(await within(drawer).findByRole("link", { name: /clues\.pdf/ })).toHaveAttribute(
+      "href",
+      "https://example.test/clues.pdf",
+    );
+
+    fireEvent.change(within(drawer).getByLabelText("Add a picture or PDF"), {
+      target: { files: [new File(["x"], "notes.pdf", { type: "application/pdf" })] },
+    });
+    expect(await within(drawer).findByText(/PDF: notes\.pdf/)).toBeInTheDocument();
+  });
+
+  it("reacts to someone else's message, and takes it back", async () => {
+    store.listConversations.mockResolvedValue([
+      { id: "c1", tableId: "t1", everyone: true, memberIds: [], unread: 0, lastMessage: null },
+    ]);
+    const theirs = { id: "m1", conversation_id: "c1", sender_id: "p2", body: "I opened the chest", image_path: null, created_at: "2026-12-07T20:00:00Z" };
+    store.listMessages.mockResolvedValue([theirs]);
+    const drawer = await openDrawer();
+    await userEvent.click(within(drawer).getByRole("button", { name: /Everyone at the table/ }));
+
+    await userEvent.click(await within(drawer).findByRole("button", { name: "React" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: "Funny" }));
+    expect(store.addMessageReaction).toHaveBeenCalledWith(theirs, "😂", "t1");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Funny: 1, from You/ }));
+    expect(store.removeMessageReaction).toHaveBeenCalledWith("m1", "😂", ME);
   });
 
   it("isn't shown when signed out", () => {

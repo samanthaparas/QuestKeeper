@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { IMAGE_TYPES } from "./attachments";
 
 // Secret messages at a table. Supabase's row-level security decides who can
 // read what (see supabase/migrations/20261012_table_messages.sql): only the
@@ -6,7 +7,8 @@ import { supabase } from "./supabaseClient";
 
 const BUCKET = "table-message-images";
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+// PDFs can be bigger than pictures (see 20261207_message_reactions_and_pdfs.sql).
+export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 // How long a picture's private link works before it's fetched again.
 const SIGNED_URL_SECONDS = 60 * 60;
 
@@ -115,16 +117,26 @@ export async function markConversationRead(conversationId) {
   unwrap(await supabase.rpc("mark_conversation_read", { p_conversation_id: conversationId }));
 }
 
-export function validateMessageImage(file) {
-  if (!IMAGE_TYPES.includes(file.type)) return "Pictures can be PNG, JPG, WebP or GIF.";
+// A picture or a PDF, within its size limit; returns what's wrong, or null.
+export function validateAttachment(file) {
+  if (file.type === "application/pdf") {
+    return file.size > MAX_PDF_BYTES ? "That PDF is over 20 MB. Try a smaller one." : null;
+  }
+  if (!IMAGE_TYPES.includes(file.type)) return "Files can be PNG, JPG, WebP, GIF or PDF.";
   if (file.size > MAX_IMAGE_BYTES) return "That picture is still over 5 MB after shrinking it. Try a smaller one.";
   return null;
 }
 
-// Stores a picture privately for one conversation; returns its path.
+// Stores a picture or PDF privately for one conversation; returns its path.
+// A PDF keeps a tidied version of its name, so people know what they're opening.
 export async function uploadMessageImage(conversationId, file) {
   const extension = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const path = `${conversationId}/${crypto.randomUUID()}.${extension}`;
+  let name = "";
+  if (file.type === "application/pdf") {
+    const tidy = file.name.replace(/\.pdf$/i, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    if (tidy) name = `-${tidy}`;
+  }
+  const path = `${conversationId}/${crypto.randomUUID()}${name}.${extension}`;
   unwrap(await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type }));
   return path;
 }
@@ -133,6 +145,48 @@ export async function uploadMessageImage(conversationId, file) {
 export async function getMessageImageUrl(path) {
   const data = unwrap(await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS));
   return data.signedUrl;
+}
+
+// --- Reactions (see 20261207_message_reactions_and_pdfs.sql) ----------------
+
+// Every reaction in one conversation. Throws if the migration hasn't been run
+// yet, so the thread can simply leave reactions out.
+export async function listMessageReactions(conversationId) {
+  return unwrap(await supabase.from("message_reactions").select("*").eq("conversation_id", conversationId));
+}
+
+// The database fills in who reacted and checks they're in the conversation.
+export async function addMessageReaction(message, emoji, tableId) {
+  unwrap(
+    await supabase
+      .from("message_reactions")
+      .insert({ message_id: message.id, conversation_id: message.conversation_id, table_id: tableId, emoji }),
+  );
+}
+
+export async function removeMessageReaction(messageId, emoji, userId) {
+  unwrap(
+    await supabase
+      .from("message_reactions")
+      .delete()
+      .eq("message_id", messageId)
+      .eq("emoji", emoji)
+      .eq("user_id", userId),
+  );
+}
+
+export function subscribeToMessageReactions(conversationId, onChange) {
+  const channel = supabase
+    .channel(`message-reactions-${conversationId}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` },
+      onChange,
+    )
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }
 
 // Calls onMessage for each new message I'm allowed to read (row-level

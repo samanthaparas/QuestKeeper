@@ -23,7 +23,8 @@ vi.mock("../../utils/handoutStore", () => ({
   setHandoutAudience: vi.fn().mockResolvedValue(undefined),
   deleteHandout: vi.fn().mockResolvedValue(undefined),
   getHandoutImageUrl: vi.fn().mockResolvedValue("https://example.test/map.png"),
-  validateHandoutImage: (file) => (file.type.startsWith("image/") ? null : "Pictures can be PNG, JPG, WebP or GIF."),
+  validateHandoutImage: (file) =>
+    file.type.startsWith("image/") || file.type === "application/pdf" ? null : "Files can be PNG, JPG, WebP, GIF or PDF.",
   subscribeToHandouts: vi.fn(() => () => {}),
 }));
 
@@ -107,7 +108,7 @@ describe("TableHandouts for the DM", () => {
       new File(["x"], "notes.txt", { type: "text/plain" }),
       { applyAccept: false },
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent("Pictures can be PNG");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Files can be PNG");
   });
 
   it("shrinks a big picture so it fits, and saves the smaller one", async () => {
@@ -120,6 +121,17 @@ describe("TableHandouts for the DM", () => {
     expect(await screen.findByText(/Picture ready: map\.jpg/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save (hidden)" }));
     expect(createHandout).toHaveBeenCalledWith("t1", expect.objectContaining({ imageFile: SHRUNK }));
+  });
+
+  it("takes a PDF", async () => {
+    render(<TableHandouts tableId="t1" isDm players={PLAYERS} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "+ New handout" }));
+    await userEvent.type(screen.getByLabelText("Title"), "The Contract");
+    const pdf = new File(["x"], "contract.pdf", { type: "application/pdf" });
+    await userEvent.upload(screen.getByLabelText(/Picture or PDF/), pdf);
+
+    expect(await screen.findByText(/PDF ready: contract\.pdf/)).toBeInTheDocument();
   });
 
   it("takes a pasted screenshot", async () => {

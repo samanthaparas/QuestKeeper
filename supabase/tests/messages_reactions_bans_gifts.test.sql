@@ -191,3 +191,53 @@ select public.cancel_gift(:'gift2');
 do $$ begin
   if exists (select 1 from public.item_gifts) then raise exception 'FAILED: a cancelled gift stayed in the gift box'; end if;
 end $$;
+
+-- Message reactions: only the people in the conversation see or add them,
+-- nobody reacts to their own message, and only your own can be taken back.
+-- (Ann and Bo's conversation from the top; Cy is not in it.)
+reset role;
+select id as msg from public.table_messages where body = 'Meet me behind the inn.' \gset
+set role authenticated;
+set test.uid = :ann;
+select set_config('test.msg', :'msg', false);
+do $$ begin
+  begin
+    insert into public.message_reactions (message_id, conversation_id, table_id, emoji)
+      select id, conversation_id, table_id, '👍' from public.table_messages where id = current_setting('test.msg')::uuid;
+    raise exception 'FAILED: someone reacted to their own message';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :bo;
+insert into public.message_reactions (message_id, conversation_id, table_id, emoji)
+  select id, conversation_id, table_id, '❤️' from public.table_messages where id = :'msg';
+set test.uid = :cy;
+do $$ begin
+  if exists (select 1 from public.message_reactions) then
+    raise exception 'FAILED: someone outside the conversation can see its reactions';
+  end if;
+  begin
+    -- Cy can't see the message, so names it by id with made-up places.
+    insert into public.message_reactions (message_id, conversation_id, table_id, emoji)
+      values (current_setting('test.msg')::uuid, gen_random_uuid(), '00000000-0000-0000-0000-0000000001f0', '👍');
+    raise exception 'FAILED: someone outside the conversation reacted in it';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :ann;
+delete from public.message_reactions;
+do $$ begin
+  if (select count(*) from public.message_reactions) <> 1 then
+    raise exception 'FAILED: someone took back another person''s reaction';
+  end if;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from storage.buckets
+              where id in ('table-message-images', 'table-handout-images')
+                and (file_size_limit <> 20971520 or not 'application/pdf' = any (allowed_mime_types))) then
+    raise exception 'FAILED: the buckets do not take PDFs';
+  end if;
+end $$;

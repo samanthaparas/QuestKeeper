@@ -12,6 +12,7 @@ import {
   validateHandoutImage,
 } from "../../utils/handoutStore";
 import { getActivityIcon } from "../../utils/icons";
+import { ATTACHMENT_ACCEPT, isPdfPath } from "../../utils/attachments";
 import { shrinkImage } from "../../utils/portraits";
 import "./TableHandouts.css";
 
@@ -85,7 +86,7 @@ function HandoutThumb({ path }) {
 
   useEffect(() => {
     let ignore = false;
-    if (!path) return undefined;
+    if (!path || isPdfPath(path)) return undefined;
     getHandoutImageUrl(path)
       .then((signed) => !ignore && setUrl(signed))
       .catch(() => !ignore && setUrl(null));
@@ -102,8 +103,8 @@ function HandoutThumb({ path }) {
   );
 }
 
-// A handout's picture, fetched through a short-lived private link. Tap to
-// see it big in a pop-up.
+// A handout's picture or PDF, fetched through a short-lived private link. Tap
+// a picture to see it big in a pop-up; a PDF opens in a new tab.
 function HandoutImage({ path, title }) {
   const [url, setUrl] = useState(null);
 
@@ -118,6 +119,13 @@ function HandoutImage({ path, title }) {
   }, [path]);
 
   if (!url) return <div className="table-handouts__image table-handouts__image--loading" aria-hidden="true" />;
+  if (isPdfPath(path)) {
+    return (
+      <a className="table-handouts__pdf" href={url} target="_blank" rel="noreferrer">
+        📄 Open the PDF
+      </a>
+    );
+  }
   return (
     <ImageLightbox
       className="table-handouts__image"
@@ -140,9 +148,9 @@ function HandoutForm({ initial, onSave, onCancel }) {
   const [isDragging, setIsDragging] = useState(false);
   const formId = useId();
 
-  // A picture from the picker, a paste or a drop: a big one (a Retina
-  // screenshot, a phone photo, a large map) is shrunk in the browser first,
-  // so it fits the 5 MB limit, then checked.
+  // A picture or PDF from the picker, a paste or a drop: a big picture (a
+  // Retina screenshot, a phone photo, a large map) is shrunk in the browser
+  // first, so it fits the 5 MB limit, then checked.
   async function attachFile(file) {
     if (!file) return;
     setError("");
@@ -177,7 +185,9 @@ function HandoutForm({ initial, onSave, onCancel }) {
   }
 
   function handleDrop(event) {
-    const dropped = [...(event.dataTransfer?.files ?? [])].find((entry) => entry.type.startsWith("image/"));
+    const dropped = [...(event.dataTransfer?.files ?? [])].find(
+      (entry) => entry.type.startsWith("image/") || entry.type === "application/pdf",
+    );
     setIsDragging(false);
     if (!dropped) return;
     event.preventDefault();
@@ -230,23 +240,24 @@ function HandoutForm({ initial, onSave, onCancel }) {
         onChange={(event) => setBody(event.target.value)}
       />
       <label className="table-handouts__label" htmlFor={`${formId}-image`}>
-        Picture (optional): a map, portrait or drawing
+        Picture or PDF (optional): a map, portrait, drawing or document
       </label>
       <input
         id={`${formId}-image`}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
+        accept={ATTACHMENT_ACCEPT}
         onChange={pickFile}
         aria-describedby={`${formId}-image-hint`}
       />
       <p className="table-handouts__hint" id={`${formId}-image-hint`}>
-        Or paste a screenshot (⌘V / Ctrl+V) or drop a picture here. Big pictures are shrunk to fit.
+        Or paste a screenshot (⌘V / Ctrl+V) or drop a file here. Big pictures are shrunk to fit; PDFs can be up to 20 MB.
       </p>
-      {isPreparing && <p className="table-handouts__hint" role="status">Getting the picture ready…</p>}
+      {isPreparing && <p className="table-handouts__hint" role="status">Getting it ready…</p>}
       {imageFile && !isPreparing && (
         <p className="table-handouts__attached" role="status">
           <span>
-            Picture ready: {imageFile.name || "pasted screenshot"} ({Math.max(1, Math.round(imageFile.size / 1024))} KB)
+            {imageFile.type === "application/pdf" ? "PDF" : "Picture"} ready: {imageFile.name || "pasted screenshot"} (
+            {Math.max(1, Math.round(imageFile.size / 1024))} KB)
           </span>
           <button type="button" className="table-handouts__unattach" onClick={() => setImageFile(null)}>
             Remove
@@ -260,7 +271,7 @@ function HandoutForm({ initial, onSave, onCancel }) {
             checked={removeImage}
             onChange={(event) => setRemoveImage(event.target.checked)}
           />
-          Remove the current picture
+          Remove the current {isPdfPath(initial.image_path) ? "PDF" : "picture"}
         </label>
       )}
       {error && (
