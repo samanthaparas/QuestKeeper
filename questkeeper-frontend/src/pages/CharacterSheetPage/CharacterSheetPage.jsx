@@ -15,7 +15,7 @@ import Concentration from "../../components/Concentration/Concentration";
 import { conditionWord, turnsElapsed, rollNotesFor, tickConditionRounds } from "../../utils/conditions";
 import { countMyTurnsEnded } from "../../utils/initiative";
 import { applyDamageToHitPoints } from "../../utils/attacks";
-import { bringCompanion, dismissCompanion } from "../../utils/tableStore";
+import { bringCompanion, dismissCompanion, setCompanionHp } from "../../utils/tableStore";
 import { getCharacter, saveCharacter } from "../../utils/characterStore";
 import { loadSheet } from "../../utils/loadSheet";
 import { clearSheetCache, writeSheetCache } from "../../utils/sheetCache";
@@ -109,6 +109,8 @@ import {
   saveCompanions,
   getInventoryCategory,
   getSummonInfo,
+  companionFightName,
+  withCompanionCurrentHp,
   getSummonTemplate,
   getSpellNumbers,
   isSummonPresent,
@@ -332,6 +334,40 @@ function CharacterSheetPage() {
     });
   }
   const tableCombat = useTableTurn(sheet?.id);
+
+  // Companion HP in a fight: the DM's damage and healing reach the companion
+  // card, and HP the player types reaches the DM's screen (see
+  // 20261202_companion_hp_sync.sql). seenCompanionHp holds the last number
+  // from the fight for each companion, so only a real change is copied onto
+  // the card. A typed number is sent after a short pause, and nothing from the
+  // fight is copied over it until it's been sent, so a half-typed number never
+  // bounces back.
+  const seenCompanionHp = useRef({});
+  const pendingCompanionHp = useRef({});
+  const companionHpTimers = useRef({});
+  const myCompanions = tableCombat?.myCompanions;
+  useEffect(() => {
+    if (!sheet || !myCompanions?.length) return;
+    let next = sheet;
+    for (const combatant of myCompanions) {
+      const hp = combatant.companion_hp;
+      if (hp == null || pendingCompanionHp.current[combatant.id]) continue;
+      if (seenCompanionHp.current[combatant.id] === hp) continue;
+      seenCompanionHp.current[combatant.id] = hp;
+      const creature = getCompanions(next).find(
+        (candidate) => companionFightName(candidate).toLowerCase() === combatant.name.trim().toLowerCase(),
+      );
+      if (creature) next = withCompanionCurrentHp(next, creature, hp);
+    }
+    if (next !== sheet) persistSheet(next);
+    // persistSheet is a plain function rebuilt every render; the seen numbers
+    // above keep this from saving twice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, myCompanions]);
+  useEffect(() => {
+    const timers = companionHpTimers.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
   // Click-to-roll: any bonus on the sheet rolls, and can be shared with the
   // character's table.
   const roller = useSheetRolls(sheet?.id, sheet?.name);
@@ -2034,12 +2070,36 @@ function CharacterSheetPage() {
   // "Bring <companion> into the fight" on a companion card, while this
   // character's table is fighting. The companion goes in by name, with its
   // HP and AC (a summon's come from its spell).
+  function joinedCompanion(creature) {
+    const name = companionFightName(creature).toLowerCase();
+    return (tableCombat?.myCompanions ?? []).find((combatant) => combatant.name.trim().toLowerCase() === name);
+  }
+
+  // HP typed on a companion card that's in the fight goes to the DM's screen
+  // too, once the typing stops.
+  function sendCompanionHp(creature, value) {
+    const joined = joinedCompanion(creature);
+    if (!joined || String(value ?? "").trim() === "" || Number.isNaN(Number(value))) return;
+    const id = joined.id;
+    pendingCompanionHp.current[id] = true;
+    clearTimeout(companionHpTimers.current[id]);
+    companionHpTimers.current[id] = setTimeout(async () => {
+      try {
+        await setCompanionHp(id, Math.max(0, Number(value)));
+      } catch {
+        // The card keeps the typed number; the DM can still set it by hand.
+      } finally {
+        delete pendingCompanionHp.current[id];
+        delete seenCompanionHp.current[id];
+        tableCombat?.refresh();
+      }
+    }, 600);
+  }
+
   function companionFight(creature, summonInfo) {
     if (!tableCombat?.myCombatant) return null;
-    const name = (creature.name || "").trim() || "Companion";
-    const joined = (tableCombat.myCompanions ?? []).find(
-      (combatant) => combatant.name.trim().toLowerCase() === name.toLowerCase(),
-    );
+    const name = companionFightName(creature);
+    const joined = joinedCompanion(creature);
     const hp = summonInfo ? summonInfo.hp : creature.hitPoints;
     const armorClass = summonInfo ? summonInfo.stats?.armorClass : creature.armorClass;
     return {
@@ -3371,7 +3431,10 @@ function CharacterSheetPage() {
                           ownerName={sheet.name}
                           onPortraitUpload={(url) => handleCompanionPortraitUpload(creature.id, url)}
                           onFieldChange={(field, value) => handleCompanionCreatureChange(creature.id, field, value)}
-                          onHpChange={(field, value) => handleCompanionCreatureHpChange(creature.id, field, value)}
+                          onHpChange={(field, value) => {
+                            handleCompanionCreatureHpChange(creature.id, field, value);
+                            if (field === "current") sendCompanionHp(creature, value);
+                          }}
                           onAbilityChange={(ability, value) => handleCompanionAbilityChange(creature.id, ability, value)}
                           onSaveChange={(ability, value) => handleCompanionSaveChange(creature.id, ability, value)}
                           onNotesChange={(noteList) => handleCompanionNotesChange(creature.id, noteList)}
@@ -3380,11 +3443,12 @@ function CharacterSheetPage() {
                           onAttackRemove={(attackId) => handleCompanionAttackRemove(creature.id, attackId)}
                           onRemove={() => handleCompanionRemove(creature.id)}
                           summon={summonInfo}
-                          onSummon={(action, payload) =>
+                          onSummon={(action, payload) => {
                             persistSheet(
                               updateCompanion(sheet, creature.id, (view) => applySummonAction(view, action, payload)),
-                            )
-                          }
+                            );
+                            if (action === "hp") sendCompanionHp(creature, payload?.value);
+                          }}
                         />
                         );
                       })}

@@ -109,6 +109,17 @@ export async function dismissCompanion(combatantId) {
   unwrap(await supabase.rpc("dismiss_companion", { p_combatant_id: combatantId }));
 }
 
+// A player changes their companion's current HP from the sheet, and the DM's
+// screen follows (see 20261202_companion_hp_sync.sql).
+export async function setCompanionHp(combatantId, currentHp) {
+  unwrap(
+    await supabase.rpc("set_companion_hp", {
+      p_combatant_id: combatantId,
+      p_current_hp: Math.round(Number(currentHp) || 0),
+    }),
+  );
+}
+
 // A player's nudge to the DM: "end_fight" or "start_session". It lands in the
 // activity log and pops up on the DM's screen. Returns false if the same
 // reminder already went out in the last minute.

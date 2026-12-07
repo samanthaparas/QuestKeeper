@@ -355,6 +355,48 @@ do $$ begin
   end if;
 end $$;
 
+-- Companion HP: the DM's damage shows on the companion's row for its player,
+-- the player can set it back (kept within 0..max), nobody else can, and a
+-- monster's HP stays secret.
+do $$ begin
+  if (select companion_hp from public.combatants where name = 'Fey Spirit') <> 30
+     or (select companion_max_hp from public.combatants where name = 'Fey Spirit') <> 30 then
+    raise exception 'FAILED: the companion''s HP was not shown to its player when it joined';
+  end if;
+end $$;
+update public.combatant_secrets set current_hp = 22
+ where combatant_id = (select id from public.combatants where name = 'Fey Spirit');
+update public.combatant_secrets set current_hp = current_hp
+ where combatant_id = '00000000-0000-0000-0000-0000000000e3';
+do $$ begin
+  if (select companion_hp from public.combatants where name = 'Fey Spirit') <> 22 then
+    raise exception 'FAILED: the DM''s damage to a companion did not reach its player';
+  end if;
+  if (select companion_hp from public.combatants where id = '00000000-0000-0000-0000-0000000000e3') is not null then
+    raise exception 'FAILED: a monster''s HP leaked onto its combatants row';
+  end if;
+end $$;
+set role authenticated;
+set test.uid = :billie;
+do $$ begin
+  begin
+    perform public.set_companion_hp((select id from public.combatants where name = 'Fey Spirit'), 1);
+    raise exception 'FAILED: another player changed someone''s companion''s HP';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :pippa;
+select public.set_companion_hp((select id from public.combatants where name = 'Fey Spirit'), 99);
+reset role;
+do $$ begin
+  if (select current_hp from public.combatant_secrets
+       where combatant_id = (select id from public.combatants where name = 'Fey Spirit')) <> 30
+     or (select companion_hp from public.combatants where name = 'Fey Spirit') <> 30 then
+    raise exception 'FAILED: the player''s HP change did not reach the DM (or went past max)';
+  end if;
+end $$;
+
 -- Pippa's initiative changes, and the companion's follows; then she sends it away.
 update public.combatants set initiative = 18 where id = '00000000-0000-0000-0000-0000000000a3';
 do $$ begin

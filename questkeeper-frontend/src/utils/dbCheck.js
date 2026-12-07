@@ -33,6 +33,11 @@ const column = (table, name) => () => supabase.from(table).select(name).limit(0)
 // Newest first: the files most likely not to have been run yet.
 export const DB_CHECKS = [
   {
+    file: "20261202_companion_hp_sync.sql",
+    what: "Companion HP following the fight",
+    run: column("combatants", "companion_hp, companion_max_hp"),
+  },
+  {
     file: "20261201_companions_in_fights.sql",
     what: "Bringing companions into a fight",
     run: column("combatants", "owner_id, follows_id"),

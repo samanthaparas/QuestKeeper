@@ -157,6 +157,8 @@ import {
   addCompanion,
   removeCompanion,
   companionView,
+  companionFightName,
+  withCompanionCurrentHp,
 } from "./characterSheet";
 import { toCompanionRows } from "./partyStrip";
 import { featuresForNewLevel } from "./srdDetails";
@@ -3802,6 +3804,17 @@ describe("a companion summoned with Summon Fey", () => {
     expect(applySummonAction(notSummoned, "dismiss").concentration).toEqual({ spell: "Hunter's Mark" });
   });
 
+  it("takes a summon's HP from the fight, and ends it at 0", () => {
+    const cast = applySummonAction(linked(), "cast", { payWith: "free" });
+    const fey = getCompanions(cast)[0];
+    const hurt = withCompanionCurrentHp(cast, fey, 12);
+    expect(hurt.companionCreature.summon.hitPoints).toEqual({ current: 12, max: 30 });
+    expect(withCompanionCurrentHp(hurt, getCompanions(hurt)[0], 12)).toBe(hurt);
+    expect(isSummonPresent(withCompanionCurrentHp(hurt, getCompanions(hurt)[0], 0))).toBe(false);
+    // Not summoned right now: nothing to change.
+    expect(withCompanionCurrentHp(linked(), getCompanions(linked())[0], 5)).toEqual(linked());
+  });
+
   it("ends other concentration when cast with concentration", () => {
     const sheet = { ...linked(), concentration: { spell: "Hunter's Mark" } };
     expect(getSummonInfo(sheet, 7).otherConcentration).toBe("Hunter's Mark");
@@ -4152,6 +4165,18 @@ describe("several companions", () => {
     expect(first).toMatchObject({ id: "companion-1", name: "Ash", attacks: [expect.objectContaining({ name: "Bite" })] });
     expect(getCompanions(ranger())).toEqual([]);
     expect(getCompanions(ranger({ companionMode: "text", companionCreature: pet("x", "Hidden") }))).toEqual([]);
+  });
+
+  it("takes a companion's HP from the fight, within its max, and leaves the sheet alone when it matches", () => {
+    let sheet = addCompanion(addCompanion(ranger()), { name: "  Ash  ", hitPoints: { current: 20, max: 20 } });
+    const ash = getCompanions(sheet)[1];
+    expect(companionFightName(ash)).toBe("Ash");
+    expect(companionFightName({ name: " " })).toBe("Companion");
+    sheet = withCompanionCurrentHp(sheet, ash, 13);
+    expect(getCompanions(sheet)[1].hitPoints).toEqual({ current: 13, max: 20 });
+    expect(getCompanions(sheet)[0].hitPoints).toEqual(getCompanions(addCompanion(ranger()))[0].hitPoints);
+    expect(withCompanionCurrentHp(sheet, getCompanions(sheet)[1], 13)).toBe(sheet);
+    expect(getCompanions(withCompanionCurrentHp(sheet, getCompanions(sheet)[1], 99))[1].hitPoints.current).toBe(20);
   });
 
   it("adds and changes each companion on its own, and keeps the first in the old place", () => {

@@ -5,9 +5,9 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import CharacterSheetPage from "./CharacterSheetPage";
 import { RETRY_DELAYS } from "../../hooks/useSrdEquipmentLookup";
 import { getCharacter, saveCharacter } from "../../utils/characterStore";
-import { dealDamage, listCharacterTables } from "../../utils/tableStore";
+import { dealDamage, listCharacterTables, setCompanionHp } from "../../utils/tableStore";
 import { getEquipment, getEquipmentDetails } from "../../utils/api";
-import { createCharacterSheet } from "../../utils/characterSheet";
+import { addCompanion, createCharacterSheet } from "../../utils/characterSheet";
 import { installFakeStorage } from "../../test/fakeStorage";
 import { writeSheetCache } from "../../utils/sheetCache";
 
@@ -39,6 +39,7 @@ vi.mock("../../utils/tableStore", async (importOriginal) => ({
   resolveDamageRequest: vi.fn().mockResolvedValue(2),
   dealDamage: vi.fn().mockResolvedValue(undefined),
   listCharacterTables: vi.fn().mockResolvedValue([]),
+  setCompanionHp: vi.fn().mockResolvedValue(undefined),
 }));
 
 // The table's handouts and journal have their own tests; stand-ins here.
@@ -2019,5 +2020,68 @@ describe("Companions on the Actions tab", () => {
     renderSheet(sheet);
     await user.click(await screen.findByRole("button", { name: "Jump to companions" }));
     expect(screen.getByRole("heading", { name: "Companions" })).toHaveFocus();
+  });
+});
+
+describe("companion HP in a fight", () => {
+  afterEach(() => {
+    fakeTurn.value = null;
+  });
+
+  // This character is fighting, with its companion Ash brought in; the DM's
+  // screen has Ash at `hp`.
+  function fightWithAsh(hp) {
+    const me = { id: "me", name: "Test", kind: "player", initiative: 15, created_at: "1" };
+    const ash = { id: "ash", name: "Ash", kind: "ally", initiative: 15, owner_id: "u1", follows_id: "me", companion_hp: hp, companion_max_hp: 20 };
+    return {
+      table: { id: "t1", name: "Test night", round: 1, current_combatant_id: "me" },
+      tableName: "Test night",
+      activeTables: [],
+      switchTable: () => {},
+      endTurn: () => {},
+      round: 1,
+      combatants: [me, ash],
+      now: null,
+      next: null,
+      upcoming: [],
+      myCombatant: me,
+      myCompanions: [ash],
+      isMyTurn: true,
+      latestEvent: null,
+      damageRequests: [],
+      refresh: () => {},
+    };
+  }
+
+  function sheetWithAsh() {
+    return addCompanion(makeSheet(), { name: "Ash", hitPoints: { current: 20, max: 20 } });
+  }
+
+  it("shows damage the DM dealt the companion on its card, and saves it", async () => {
+    installFakeStorage();
+    saveCharacter.mockClear();
+    const user = userEvent.setup();
+    fakeTurn.value = fightWithAsh(7);
+    renderSheet(sheetWithAsh());
+
+    await user.click(await screen.findByRole("tab", { name: "Actions" }));
+    expect(screen.getByLabelText("Ash's current HP")).toHaveValue(7);
+    await waitFor(() => expect(saveCharacter.mock.calls.at(-1)[0].companionCreature.hitPoints).toEqual({ current: 7, max: 20 }));
+  });
+
+  it("sends HP the player types on the card to the DM's screen", async () => {
+    const user = userEvent.setup();
+    setCompanionHp.mockClear();
+    fakeTurn.value = fightWithAsh(20);
+    renderSheet(sheetWithAsh());
+
+    await user.click(await screen.findByRole("tab", { name: "Actions" }));
+    const hp = screen.getByLabelText("Ash's current HP");
+    await user.tripleClick(hp);
+    await user.keyboard("15");
+    expect(hp).toHaveValue(15);
+    await waitFor(() => expect(setCompanionHp).toHaveBeenCalledWith("ash", 15), { timeout: 2000 });
+    // Only the finished number goes out, not the "1" on the way to it.
+    expect(setCompanionHp).toHaveBeenCalledTimes(1);
   });
 });
