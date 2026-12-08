@@ -27,6 +27,16 @@ describe("How a fight works", () => {
     expect(screen.getByText(/tap Attack next to a weapon/)).toBeVisible();
   });
 
+  it("can be folded from its title line, and stays folded", async () => {
+    const { unmount } = render(<FightHowTo side="dm" />);
+    await userEvent.click(screen.getByText("Hide"));
+    expect(await screen.findByText("Show")).toBeInTheDocument();
+    unmount();
+
+    render(<FightHowTo side="dm" />);
+    expect(screen.getByText(/post a fight summary/)).not.toBeVisible();
+  });
+
   it("has the DM's own steps, remembered separately", async () => {
     render(<FightHowTo side="dm" />);
     expect(screen.getByText(/Roll attack \+ damage/)).toBeVisible();

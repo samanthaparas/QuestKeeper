@@ -2336,7 +2336,8 @@
 
   .table-page--dm .table-page__dm-grid .table-page__order--waiting {
     flex: 0 1 auto;
-    min-height: 0;
+    /* Never crushed to a sliver: at least one waiting row stays readable. */
+    min-height: 62px;
     max-height: 132px;
   }
 
@@ -4931,4 +4932,27 @@ html:has(.table-page--dm) {
 
 .table-page__reminder-how {
   font-weight: 400;
+}
+
+/* The Hide/Show button beside "Waiting for initiative". */
+.table-page__fold {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--qk-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--qk-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table-page__fold:hover {
+  background-color: var(--qk-terracotta-soft);
+}
+
+.table-page__fold:focus-visible {
+  outline: 3px solid var(--qk-focus);
+  outline-offset: 2px;
 }
