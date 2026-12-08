@@ -1,0 +1,161 @@
+/* The DM's Notes tab. */
+.dm-notes {
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+  background: var(--qk-surface);
+  box-sizing: border-box;
+}
+
+.dm-notes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dm-notes__title,
+.dm-notes__group-title {
+  margin: 0;
+  font-family: var(--qk-font-display);
+}
+
+.dm-notes__group-title {
+  font-size: 1.05rem;
+  margin-bottom: 0.4rem;
+}
+
+.dm-notes__hint,
+.dm-notes__meta,
+.dm-notes__empty {
+  margin: 0;
+  color: var(--qk-text-muted);
+  font-size: 0.9rem;
+}
+
+.dm-notes__views,
+.dm-notes__controls,
+.dm-notes__actions,
+.dm-notes__form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dm-notes__views button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--qk-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--qk-text);
+  cursor: pointer;
+}
+
+.dm-notes__views button[aria-pressed="true"] {
+  background: var(--qk-terracotta);
+  border-color: var(--qk-terracotta);
+  color: var(--qk-on-accent);
+}
+
+/* 16px text in the boxes, so an iPhone doesn't zoom in when one is tapped. */
+.dm-notes input,
+.dm-notes select,
+.dm-notes textarea {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-control);
+  background: var(--qk-input-bg);
+  color: var(--qk-text);
+}
+
+.dm-notes__search {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.dm-notes__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+}
+
+.dm-notes__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.dm-notes__field--grow {
+  flex: 1 1 14rem;
+}
+
+.dm-notes__field textarea {
+  resize: vertical;
+}
+
+.dm-notes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dm-notes__note {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+  background: var(--qk-surface-muted);
+}
+
+.dm-notes__note summary {
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.dm-notes__note details .dm-notes__actions {
+  margin-top: 0.5rem;
+}
+
+.dm-notes__heading {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the DM's own line breaks. */
+.dm-notes__body {
+  margin: 0.4rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dm-notes__kind {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid var(--qk-border);
+  border-radius: 999px;
+  color: var(--qk-text);
+}
+
+.dm-notes__error {
+  margin: 0;
+  color: var(--qk-danger);
+}

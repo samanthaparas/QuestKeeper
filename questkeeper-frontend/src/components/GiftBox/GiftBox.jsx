@@ -45,7 +45,8 @@ function GiftBox({ gifts, onTake, onReturn, onCancel }) {
               Take it
             </Button>
             <Button variant="secondary" disabled={busyId === gift.id} onClick={() => act(gift, onReturn)}>
-              Give back
+              {/* The DM has no bag to give it back to. */}
+              {gift.from_name === "DM" && !gift.from_character_id ? "No thanks" : "Give back"}
             </Button>
           </span>
         </p>

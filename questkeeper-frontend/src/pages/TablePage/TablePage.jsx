@@ -99,6 +99,8 @@ import { getBannerInfo, getTableBanner } from "../../utils/redesignArt";
 import lanternArt from "../../assets/hero/inn-lantern-crop.webp";
 import StatusNote from "../../components/StatusNote/StatusNote";
 import { useFocusAfterRetry } from "../../components/StatusNote/useFocusAfterRetry";
+import DmNotes from "../../components/DmNotes/DmNotes";
+import ItemGenerator from "../../components/ItemGenerator/ItemGenerator";
 import "./TablePage.css";
 
 const CHARACTER_POLL_MS = 10000;
@@ -109,6 +111,8 @@ const DM_TABS = [
   { key: "story", label: "Story" },
   { key: "players", label: "Players" },
   { key: "prep", label: "Prep" },
+  // The DM's own notebook; players have no such tab.
+  { key: "notes", label: "Notes" },
 ];
 
 // A player's game page: the fight, and the story (handouts and journal).
@@ -2629,7 +2633,7 @@ function TablePage() {
 
   return (
     <main className={`table-page${isDm ? " table-page--dm" : ""}`}>
-      <div className={`table-page__content${dmCombatLayout || (isDm && (dmTab === "story" || dmTab === "players" || dmTab === "prep")) ? " table-page__content--wide" : ""}`}>
+      <div className={`table-page__content${dmCombatLayout || (isDm && (dmTab === "story" || dmTab === "players" || dmTab === "prep" || dmTab === "notes")) ? " table-page__content--wide" : ""}`}>
         <Link className="table-page__back" to={isDm ? "/dm" : "/games"}>
           {isDm ? "← DM Screen" : "← My Games"}
         </Link>
@@ -2730,7 +2734,7 @@ function TablePage() {
         {/* A player can nudge the DM to end the fight or start the next session. */}
         {!isDm && <RemindDm tableId={table.id} combatActive={Boolean(table.combat_active)} />}
 
-        {!dmCombatLayout && !(isDm && (dmTab === "story" || dmTab === "players" || dmTab === "prep")) && partyBlock}
+        {!dmCombatLayout && !(isDm && (dmTab === "story" || dmTab === "players" || dmTab === "prep" || dmTab === "notes")) && partyBlock}
 
         {(isDm || myMember) && (
           <div className="table-page__tabs-bar">
@@ -2901,6 +2905,13 @@ function TablePage() {
                 onAdd={handleAddCombatants}
               />
               {addMonsterBlock}
+              {/* Magic items to hand out, sent straight to a player. */}
+              <ItemGenerator
+                key={table.id}
+                tableId={table.id}
+                userId={user.id}
+                levels={characters.map((sheet) => Number(sheet.level) || 1)}
+              />
             </div>
 
             <div className="table-page__prep-side">
@@ -2952,6 +2963,8 @@ function TablePage() {
             {!isDm && journalPanel}
           </div>
         )}
+
+        {isDm && dmTab === "notes" && <DmNotes key={table.id} tableId={table.id} userId={user.id} />}
 
         {isDm && dmTab === "players" && (
           <DmPlayersTab

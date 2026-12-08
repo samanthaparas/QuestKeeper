@@ -1,0 +1,112 @@
+/* The DM's item generator on the Prep tab. */
+.item-generator {
+  padding: 1rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+  background: var(--qk-surface);
+}
+
+.item-generator__title {
+  cursor: pointer;
+  font-family: var(--qk-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.item-generator__setup,
+.item-generator__send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.item-generator label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.item-generator label.item-generator__check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* 16px text in the boxes, so an iPhone doesn't zoom in when one is tapped. */
+.item-generator input[type="number"],
+.item-generator select {
+  box-sizing: border-box;
+  max-width: 100%;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-control);
+  background: var(--qk-input-bg);
+  color: var(--qk-text);
+}
+
+.item-generator input[type="number"] {
+  width: 5rem;
+}
+
+.item-generator__list {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.item-generator__card {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-card);
+  background: var(--qk-surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.item-generator__name {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.item-generator__meta {
+  margin: 0.2rem 0;
+  color: var(--qk-text-muted);
+  font-size: 0.9rem;
+}
+
+.item-generator__good,
+.item-generator__summary {
+  margin: 0.35rem 0;
+}
+
+.item-generator__full {
+  margin-bottom: 0.6rem;
+}
+
+.item-generator__full summary {
+  cursor: pointer;
+}
+
+/* Keep the description's own line breaks. */
+.item-generator__full p {
+  white-space: pre-wrap;
+}
+
+.item-generator__status {
+  margin: 0.4rem 0 0;
+}
+
+.item-generator__status:empty {
+  display: none;
+}
+
+.item-generator__error {
+  color: var(--qk-danger);
+}

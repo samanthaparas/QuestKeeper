@@ -80,7 +80,7 @@ export async function collectMyData() {
   const mine = (table, column, columns = "*") =>
     section(() => supabase.from(table).select(columns).eq(column, user.id));
 
-  const [characters, homebrew, characterJournal, tableJournal, messages, seats, tablesRun] = await Promise.all([
+  const [characters, homebrew, characterJournal, tableJournal, messages, seats, tablesRun, dmNotes] = await Promise.all([
     mine("characters", "user_id"),
     mine("homebrew_entries", "owner_id"),
     mine("character_journal_entries", "owner_id"),
@@ -88,6 +88,9 @@ export async function collectMyData() {
     mine("table_messages", "sender_id", "table_id, body, image_path, created_at"),
     mine("table_members", "user_id", "table_id, character_id, joined_at"),
     mine("game_tables", "dm_id", "id, name, created_at"),
+    // No writer column to filter by: the database only returns notes from
+    // tables you are the DM of.
+    section(() => supabase.from("dm_notes").select("*")),
   ]);
 
   return {
@@ -100,6 +103,7 @@ export async function collectMyData() {
     messagesYouSent: messages,
     tablesYouPlayAt: seats,
     tablesYouRun: tablesRun,
+    dmNotes,
     note: "Pictures you uploaded are not in this file. Ask for them if you need them.",
   };
 }
