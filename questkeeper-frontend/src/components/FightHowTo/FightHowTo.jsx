@@ -4,9 +4,9 @@ import "./FightHowTo.css";
 
 // "How a fight works": a short, numbered guide on the Combat tab for anyone
 // new to fights at a table, one version for players and one for the DM.
-// It starts open the first time on this device; "Got it" folds it away for
-// good (it stays one tap away as a closed line). Remembered on this device
-// only, and the page works the same if the browser blocks storage.
+// It starts open the first time on this device; "Got it" (or Hide on its title
+// line) folds it away for good, and it stays one tap away as a closed line.
+// Remembered on this device only, and the page works the same if the browser blocks storage.
 
 const STEPS = {
   player: [
@@ -57,11 +57,16 @@ function FightHowTo({ side = "player" }) {
     <details
       className="fight-howto"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        // Folding it any way counts as "seen", so it doesn't pop open again.
+        if (event.currentTarget.open) setOpen(true);
+        else gotIt();
+      }}
     >
       <summary className="fight-howto__summary">
         <span aria-hidden="true">⚔️</span> How a fight works
         {!seen && <span className="fight-howto__new">New here?</span>}
+        <span className="fight-howto__toggle">{open ? "Hide" : "Show"}</span>
       </summary>
       <ol className="fight-howto__steps">
         {STEPS[side].map((step) => (

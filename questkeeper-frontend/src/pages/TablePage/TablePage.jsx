@@ -135,6 +135,25 @@ function hpBarLevel(hp) {
   return hp.current_hp * 2 <= hp.max_hp ? "bloodied" : "healthy";
 }
 
+// Whether the DM folded away "Waiting for initiative" (remembered on this device).
+const WAITING_FOLDED_KEY = "qk-dm-waiting-folded";
+
+function readWaitingFolded() {
+  try {
+    return window.localStorage.getItem(WAITING_FOLDED_KEY) === "yes";
+  } catch {
+    return false;
+  }
+}
+
+function saveWaitingFolded(folded) {
+  try {
+    window.localStorage.setItem(WAITING_FOLDED_KEY, folded ? "yes" : "no");
+  } catch {
+    // Storage blocked: the list just starts open next time.
+  }
+}
+
 function tabStorageKey(tableId, isDm) {
   return `qk-${isDm ? "dm" : "game"}-tab-${tableId}`;
 }
@@ -1410,6 +1429,8 @@ function TablePage() {
   const [rollTogether, setRollTogether] = useState(false);
   // "Beginner tips" in Settings: off hides the player's one-line tip.
   const [beginnerTips] = useState(getBeginnerTips);
+  // The DM can fold the waiting list so the turn order has room.
+  const [waitingFolded, setWaitingFolded] = useState(readWaitingFolded);
   // After a fight ends: the summary the DM can post to the journal ("" = none).
   const [fightSummary, setFightSummary] = useState("");
   const nudgeTimer = useRef(null);
@@ -2335,12 +2356,30 @@ function TablePage() {
           {/* Listed first: these are who the table is waiting on. */}
           {waiting.length > 0 && (
             <>
-              <h3 className="table-page__subtitle table-page__subtitle--order">
-                Waiting for initiative ({waiting.length})
-              </h3>
-              <ul className={`table-page__order${isDm ? " table-page__order--waiting" : ""}`} aria-label="Waiting for initiative">
-                {waiting.map(isDm ? renderSummary : renderRow)}
-              </ul>
+              <div className={isDm ? "table-page__order-head" : undefined}>
+                <h3 className="table-page__subtitle table-page__subtitle--order">
+                  Waiting for initiative ({waiting.length})
+                </h3>
+                {isDm && (
+                  <button
+                    type="button"
+                    className="table-page__fold"
+                    aria-expanded={!waitingFolded}
+                    aria-label={waitingFolded ? "Show the waiting list" : "Hide the waiting list"}
+                    onClick={() => {
+                      saveWaitingFolded(!waitingFolded);
+                      setWaitingFolded(!waitingFolded);
+                    }}
+                  >
+                    {waitingFolded ? "Show" : "Hide"}
+                  </button>
+                )}
+              </div>
+              {!(isDm && waitingFolded) && (
+                <ul className={`table-page__order${isDm ? " table-page__order--waiting" : ""}`} aria-label="Waiting for initiative">
+                  {waiting.map(isDm ? renderSummary : renderRow)}
+                </ul>
+              )}
             </>
           )}
 

@@ -26,6 +26,13 @@
   font-weight: 700;
 }
 
+/* Says the title line can be tapped to fold the card. */
+.fight-howto__toggle {
+  margin-left: auto;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
 .fight-howto__steps {
   display: grid;
   gap: 4px;

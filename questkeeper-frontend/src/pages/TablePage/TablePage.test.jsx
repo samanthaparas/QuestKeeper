@@ -1267,6 +1267,20 @@ describe("nudging players to roll initiative", () => {
     expect(waitingList.compareDocumentPosition(order) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("lets the DM fold the waiting list away, and remembers it", async () => {
+    mockTable({ isDm: true, combatActive: false, currentId: null });
+    const { unmount } = renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Hide the waiting list" }));
+    expect(screen.queryByRole("list", { name: "Waiting for initiative" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Waiting for initiative (1)" })).toBeInTheDocument();
+    unmount();
+
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Show the waiting list" }));
+    expect(screen.getByRole("list", { name: "Waiting for initiative" })).toBeInTheDocument();
+  });
+
   it("lets the DM nudge a waiting player from their row", async () => {
     mockTable({ isDm: true, combatActive: false, currentId: null });
     renderPage();
