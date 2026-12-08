@@ -4,7 +4,7 @@ import RollButton from "../RollDock/RollButton";
 import { useRoller } from "../RollDock/rollContext";
 import EditableItemList from "../EditableItemList/EditableItemList";
 import SrdDetailDialog from "../SrdDetailDialog/SrdDetailDialog";
-import CastEffectPanel, { EffectStrip } from "../CastEffectPanel/CastEffectPanel";
+import CastEffectPanel, { CastSpellPanel, EffectStrip } from "../CastEffectPanel/CastEffectPanel";
 import { findSrdMatches, formatSpellDetails } from "../../utils/srdDetails";
 import { getSpells, getSpellDetails } from "../../utils/api";
 import {
@@ -215,6 +215,10 @@ function CharacterSheetSpellsTab({
   // casts it, and activeEffects / onEndEffect show and end what's going.
   castOptionsFor = () => null,
   onCastEffect = () => "",
+  // Every other levelled spell: plainCastFor(spell) says what could pay for
+  // it (null for none), and onPlainCast spends it.
+  plainCastFor = () => null,
+  onPlainCast = () => "",
   activeEffects = [],
   onEndEffect = () => {},
   // The spell the character is concentrating on now ("" for none), and
@@ -227,6 +231,8 @@ function CharacterSheetSpellsTab({
   const [swappingIndex, setSwappingIndex] = useState(null);
   // The spell whose cast panel is open (by its index), or null.
   const [castingIndex, setCastingIndex] = useState(null);
+  // "Cast: 1 level 3 slot used", under the spell just cast.
+  const [castNote, setCastNote] = useState(null);
   const [allSpells, setAllSpells] = useState([]);
   const detailView = useSrdDetailView();
 
@@ -596,10 +602,35 @@ function CharacterSheetSpellsTab({
         rowPanel={(spell) => {
           const options = castingIndex === spell.index ? castOptionsFor(spell.name) : null;
           const running = activeEffects.filter((effect) => effect.spell.toLowerCase() === spell.name.toLowerCase());
-          if (!options && running.length === 0) return null;
+          const plain = castingIndex === spell.index ? plainCastFor(spell) : null;
+          const note = castNote?.index === spell.index ? castNote.text : "";
+          if (!options && !plain && !note && running.length === 0) return null;
           return (
             <>
               <EffectStrip effects={running} onEnd={onEndEffect} />
+              {plain && (
+                <CastSpellPanel
+                  spell={spell.name}
+                  options={plain}
+                  onCast={(payWith) => {
+                    const problem = onPlainCast(spell, payWith);
+                    if (!problem) {
+                      const used = payWith === "free" ? "a free use" : `one level ${payWith} slot`;
+                      setCastNote({ index: spell.index, text: `Cast ${spell.name}: used ${used}.` });
+                    }
+                    return problem;
+                  }}
+                  onClose={() => setCastingIndex(null)}
+                />
+              )}
+              {note && (
+                <p className="effect-strip" role="status">
+                  <span>✨ {note}</span>
+                  <button type="button" className="effect-strip__end" onClick={() => setCastNote(null)}>
+                    OK
+                  </button>
+                </p>
+              )}
               {options && (
                 <CastEffectPanel
                   options={options}
@@ -686,13 +717,16 @@ function CharacterSheetSpellsTab({
                 }}
               />
             )}
-            {castOptionsFor(spell.name) && (
+            {(castOptionsFor(spell.name) || plainCastFor(spell)) && (
               <button
                 type="button"
                 className="character-sheet__cast-button"
                 aria-expanded={castingIndex === spell.index}
                 aria-label={`Cast ${spell.name}`}
-                onClick={() => setCastingIndex((open) => (open === spell.index ? null : spell.index))}
+                onClick={() => {
+                  setCastNote(null);
+                  setCastingIndex((open) => (open === spell.index ? null : spell.index));
+                }}
               >
                 {castingIndex === spell.index ? "Close" : "✨ Cast"}
               </button>

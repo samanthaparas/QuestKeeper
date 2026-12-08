@@ -10,6 +10,7 @@ import {
   recordOnHit,
   turnKeyFor,
   castEffect,
+  castSpell,
   describeDamageParts,
   effectTemplateForSpell,
   endEffect,
@@ -805,5 +806,33 @@ describe("Sharpshooter's -5 / +10 is the 2014 feat only", () => {
     expect(canUseSharpshooter(ranger({ feats: [{ name: "Sharpshooter" }] }), bow, details)).toBe(true);
     expect(canUseSharpshooter(ranger({ feats: [{ name: "Sharpshooter", edition: "2024" }] }), bow, details)).toBe(false);
     expect(canUseSharpshooter(ranger({ feats: [{ name: "Sharpshooter", edition: "Homebrew" }] }), bow, details)).toBe(false);
+  });
+});
+
+describe("casting any other spell", () => {
+  const caster = () => ({
+    spellcasting: { spellSlots: [{ level: 3, max: 3, current: 2 }] },
+    resources: [{ id: "r1", name: "Misty Step (free)", freeCastFor: "Misty Step", max: 1, current: 1 }],
+  });
+
+  it("spends one slot of the chosen level", () => {
+    const next = castSpell(caster(), { spell: "Dispel Magic", level: "3" });
+    expect(next.spellcasting.spellSlots[0].current).toBe(1);
+    expect(next.concentration).toBeUndefined();
+  });
+
+  it("can spend a free use instead of a slot", () => {
+    const next = castSpell(caster(), { spell: "Misty Step", payWith: "free" });
+    expect(next.resources[0].current).toBe(0);
+    expect(next.spellcasting.spellSlots[0].current).toBe(2);
+  });
+
+  it("starts concentrating on a spell that needs it", () => {
+    const next = castSpell(caster(), { spell: "Haste", level: 3, concentration: true });
+    expect(next.concentration).toEqual({ spell: "Haste" });
+  });
+
+  it("does nothing when there is nothing left", () => {
+    expect(castSpell(caster(), { spell: "Dispel Magic", level: 4 })).toBeNull();
   });
 });
