@@ -79,16 +79,18 @@ export async function listConversations(tableId, myId) {
   });
 }
 
-// Oldest first, for reading top to bottom.
+// The latest 300, oldest first for reading top to bottom. (Asked for newest
+// first, so a very long conversation loses its oldest messages, not its newest.)
 export async function listMessages(conversationId) {
-  return unwrap(
+  const newestFirst = unwrap(
     await supabase
       .from("table_messages")
       .select("id, conversation_id, sender_id, body, image_path, created_at")
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(300),
   );
+  return newestFirst.reverse();
 }
 
 // The conversation with the whole table, or with exactly these people (I'm
