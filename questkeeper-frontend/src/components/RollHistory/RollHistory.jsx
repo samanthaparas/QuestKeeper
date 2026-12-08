@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { matchesFind, useFindQuery } from "../../utils/findContext";
 import "./RollHistory.css";
 
 const FILTERS = [
@@ -25,7 +26,10 @@ function formatWhen(at, now = new Date()) {
 // onClear(): forget them all.
 function RollHistory({ history = [], onClear }) {
   const [filter, setFilter] = useState("all");
-  const shown = filter === "all" ? history : history.filter((roll) => roll.kind === filter);
+  const query = useFindQuery();
+  const shown = history.filter(
+    (roll) => (filter === "all" || roll.kind === filter) && matchesFind(query, roll.label),
+  );
 
   function handleClear() {
     if (window.confirm("Clear your roll history? This can't be undone.")) onClear();
@@ -69,7 +73,9 @@ function RollHistory({ history = [], onClear }) {
           </div>
 
           {shown.length === 0 ? (
-            <p className="roll-history__empty">Nothing here for that filter yet.</p>
+            <p className="roll-history__empty">
+              {query ? `No rolls match “${query}”.` : "Nothing here for that filter yet."}
+            </p>
           ) : (
             <ol className="roll-history__list">
               {shown.map((roll) => (

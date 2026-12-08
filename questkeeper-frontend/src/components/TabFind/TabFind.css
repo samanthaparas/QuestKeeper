@@ -1,0 +1,15 @@
+/* The "Find" box above a character sheet tab's lists. */
+.tab-find {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  margin-bottom: 0.75rem;
+  /* 16px, so an iPhone doesn't zoom in when the box is tapped. */
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--qk-border);
+  border-radius: var(--qk-radius-control);
+  background: var(--qk-input-bg);
+  color: var(--qk-text);
+}

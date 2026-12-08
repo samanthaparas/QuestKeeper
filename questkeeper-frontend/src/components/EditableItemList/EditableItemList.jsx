@@ -11,6 +11,7 @@ import RulesText from "../RulesText/RulesText";
 import "../../pages/CharacterSheetPage/CharacterSheetPage.css";
 import Button from "../Button/Button";
 import ControlIcon from "../ControlIcon/ControlIcon";
+import { matchesFind, useFindQuery } from "../../utils/findContext";
 
 function formatNotesLines(notes) {
   return (notes ?? "")
@@ -314,7 +315,12 @@ function EditableItemList({
   // A remembered filter that matches nothing now (the last potion was drunk)
   // quietly goes back to All.
   const filter = availableFilters.find((option) => option.key === view.filter) ?? null;
-  const filtered = filter ? items.filter(filter.match) : items;
+  const chosen = filter ? items.filter(filter.match) : items;
+  // The tab's Find box narrows the list by name. A row being edited stays put.
+  const query = useFindQuery();
+  const filtered = query
+    ? chosen.filter((item) => getItemId(item) === editingId || matchesFind(query, item[primaryField.key]))
+    : chosen;
   const sorted = sort?.compare
     ? [...filtered].sort((a, b) => sort.compare(a, b) || byName(a, b))
     : filtered;
@@ -702,7 +708,7 @@ function EditableItemList({
               </select>
             </label>
           )}
-          {filter && (
+          {(filter || query) && (
             <span className="character-sheet__list-count">
               {shownItems.length} of {items.length}
             </span>
@@ -876,8 +882,16 @@ function EditableItemList({
         </>
       )}
 
+      {/* The Find box matches nothing on this list. */}
+      {items.length > 0 && shownItems.length === 0 && query && (
+        <p className="character-sheet__empty-prompt">
+          No match for &ldquo;{query}&rdquo; in {title}
+          {filter ? ` (showing ${filter.label} only)` : ""}.
+        </p>
+      )}
+
       {/* Show picked something nothing on the list is right now. */}
-      {items.length > 0 && shownItems.length === 0 && (
+      {items.length > 0 && shownItems.length === 0 && !query && (
         <p className="character-sheet__empty-prompt">
           Nothing to show for &ldquo;{filter?.label}&rdquo;.{" "}
           <button type="button" className="character-sheet__lookup-retry" onClick={() => chooseView({ filter: "" })}>

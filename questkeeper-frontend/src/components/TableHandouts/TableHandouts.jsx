@@ -14,6 +14,7 @@ import {
 import { getActivityIcon } from "../../utils/icons";
 import { ATTACHMENT_ACCEPT, isPdfPath } from "../../utils/attachments";
 import { shrinkImage } from "../../utils/portraits";
+import { matchesFind, useFindQuery } from "../../utils/findContext";
 import "./TableHandouts.css";
 
 const POLL_MS = 15000;
@@ -449,9 +450,12 @@ function TableHandouts({ tableId, isDm, players = [], onSharedWithEveryone }) {
   }
 
   // Players: newest reveal first. The DM: newest made first.
-  const shown = isDm
+  const ordered = isDm
     ? handouts
     : [...handouts].sort((a, b) => new Date(b.revealed_at ?? 0) - new Date(a.revealed_at ?? 0));
+  // A character sheet's Find box narrows them by title.
+  const query = useFindQuery();
+  const shown = ordered.filter((handout) => handout.id === editingId || matchesFind(query, handout.title));
 
   return (
     <section className="table-handouts" aria-labelledby={titleId}>
@@ -490,7 +494,7 @@ function TableHandouts({ tableId, isDm, players = [], onSharedWithEveryone }) {
 
       {!isLoading && !error && shown.length === 0 && (
         <p className="table-handouts__empty">
-          {isDm ? "No handouts yet." : "Nothing yet."}
+          {query && handouts.length > 0 ? `No handouts match “${query}”.` : isDm ? "No handouts yet." : "Nothing yet."}
         </p>
       )}
 
