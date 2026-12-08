@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DmNotes from "./DmNotes";
+import { installFakeStorage } from "../../test/fakeStorage";
 import { listDmNotes, listMyWriting, saveDmNote, setDmNotePinned } from "../../utils/dmNotesStore";
 
 vi.mock("../../utils/dmNotesStore", () => ({
@@ -29,7 +30,7 @@ const note = (id, category, title, body, pinned = false) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  window.localStorage.clear();
+  installFakeStorage();
   listDmNotes.mockResolvedValue([
     note("1", "npcs", "Mira the innkeeper", "Owes the thieves money."),
     note("2", "places", "Sunken chapel", "Flooded crypt.", true),
