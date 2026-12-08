@@ -30,6 +30,7 @@ import "./TableJournal.css";
 import InlineLoading from "../StatusNote/InlineLoading";
 import JournalReactions from "./JournalReactions";
 import { mostLovedNotes, summarizeReactions, toggleReaction } from "../../utils/journalReactions";
+import { matchesFind, useFindQuery } from "../../utils/findContext";
 
 const POLL_MS = 15000;
 const MAX_LENGTH = 4000;
@@ -178,6 +179,7 @@ function TableJournal({
   const [view, setView] = useState("recent");
   const [currentInput, setCurrentInput] = useState("");
   // The note whose "Move to another campaign" picker is open (someone else's note).
+  const query = useFindQuery();
   const [movingId, setMovingId] = useState(null);
   const draftId = useId();
   const choiceName = useId();
@@ -372,9 +374,14 @@ function TableJournal({
   // one session in full.
   const choices = sessionChoices(entries, viewSession);
   const newestFirst = [...listed].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const hiddenCount = view === "recent" && !showAll ? Math.max(0, listed.length - SHOWN_NOTES) : 0;
+  const hiddenCount = !query && view === "recent" && !showAll ? Math.max(0, listed.length - SHOWN_NOTES) : 0;
   let sessions;
-  if (view === "recent") {
+  if (query) {
+    // Searching looks through every session, whichever one is on screen.
+    sessions = groupBySession(
+      listed.filter((entry) => editing?.id === entry.id || matchesFind(query, entry.body, entry.author_name)),
+    );
+  } else if (view === "recent") {
     sessions = groupBySession(hiddenCount ? newestFirst.slice(0, SHOWN_NOTES) : listed);
     // Show the current session's heading even before anyone writes in it.
     if (!sessions.some((group) => group.session === viewSession)) {
@@ -449,6 +456,8 @@ function TableJournal({
 
       {isLoading ? (
         <InlineLoading className="table-journal__empty">Loading the journal...</InlineLoading>
+      ) : query && sessions.length === 0 ? (
+        <p className="table-journal__empty">No notes match &ldquo;{query}&rdquo;.</p>
       ) : (
         sessions.map((group) => (
           <section key={group.session} className="table-journal__session">
@@ -668,7 +677,7 @@ function TableJournal({
         ))
       )}
 
-      {view === "recent" && (hiddenCount > 0 || (showAll && listed.length > SHOWN_NOTES)) && (
+      {!query && view === "recent" && (hiddenCount > 0 || (showAll && listed.length > SHOWN_NOTES)) && (
         <Button
           variant="secondary"
           className="table-journal__more"

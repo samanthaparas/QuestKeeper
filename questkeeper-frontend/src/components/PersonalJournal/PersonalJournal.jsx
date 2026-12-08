@@ -20,6 +20,7 @@ import CharacterAvatar from "../CharacterAvatar/CharacterAvatar";
 import "../TableJournal/TableJournal.css";
 import "./PersonalJournal.css";
 import InlineLoading from "../StatusNote/InlineLoading";
+import { matchesFind, useFindQuery } from "../../utils/findContext";
 
 const MAX_LENGTH = 4000;
 // How many of the newest notes show before the reader picks a session.
@@ -76,6 +77,7 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
   const [isPosting, setIsPosting] = useState(false);
   const [editing, setEditing] = useState(null); // { id, body, session }
   const [sharing, setSharing] = useState(null); // { choices: { [id]: "skip" | "table" | "private" } }
+  const query = useFindQuery();
   const [shareMessage, setShareMessage] = useState("");
   const draftId = useId();
 
@@ -212,9 +214,14 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
   }
   choices.sort((a, b) => b.session - a.session);
   const newestFirst = [...entries].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const hiddenCount = view === "recent" && !showAll ? Math.max(0, entries.length - SHOWN_NOTES) : 0;
+  const hiddenCount = !query && view === "recent" && !showAll ? Math.max(0, entries.length - SHOWN_NOTES) : 0;
   let sessions;
-  if (view === "recent") {
+  if (query) {
+    // Searching looks through every session, whichever one is on screen.
+    sessions = groupBySession(
+      entries.filter((entry) => editing?.id === entry.id || matchesFind(query, entry.body)),
+    );
+  } else if (view === "recent") {
     sessions = groupBySession(hiddenCount ? newestFirst.slice(0, SHOWN_NOTES) : entries);
     // Show the current session's heading even before there's a note in it.
     if (entries.length > 0 && !sessions.some((group) => group.session === latestSession)) {
@@ -410,6 +417,8 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
         <p className="table-journal__empty">
           No notes yet. Write your first one above, and it will be filed under session {latestSession}.
         </p>
+      ) : query && sessions.length === 0 ? (
+        <p className="table-journal__empty">No notes match &ldquo;{query}&rdquo;.</p>
       ) : (
         sessions.map((group) => (
           <section key={group.session} className="table-journal__session">
@@ -507,7 +516,7 @@ function PersonalJournal({ characterId, table = null, name = "", portraitUrl = "
         ))
       )}
 
-      {view === "recent" && (hiddenCount > 0 || (showAll && entries.length > SHOWN_NOTES)) && (
+      {!query && view === "recent" && (hiddenCount > 0 || (showAll && entries.length > SHOWN_NOTES)) && (
         <Button variant="secondary" className="table-journal__more" onClick={() => setShowAll((open) => !open)}>
           {showAll ? "Show only the newest notes" : `Show all ${entries.length} notes`}
         </Button>

@@ -191,7 +191,20 @@ import CharacterSheetResourcesTab from "../../components/CharacterSheetResources
 import CharacterSheetInventoryTab from "../../components/CharacterSheetInventoryTab/CharacterSheetInventoryTab";
 import CharacterSheetFeaturesTab from "../../components/CharacterSheetFeaturesTab/CharacterSheetFeaturesTab";
 import CharacterSheetStoryTab from "../../components/CharacterSheetStoryTab/CharacterSheetStoryTab";
+import TabFind from "../../components/TabFind/TabFind";
+import { FindContext } from "../../utils/findContext";
 import "./CharacterSheetPage.css";
+
+// What each tab's Find box says. A tab not listed has no box.
+const FIND_LABELS = {
+  actions: "Find an attack by name",
+  spells: "Find a spell by name",
+  resources: "Find a resource by name",
+  inventory: "Find an item by name",
+  features: "Find a feature or feat by name",
+  rolls: "Find a roll by name",
+  journal: "Search notes and handouts",
+};
 
 // A controlled number input keeps typed text like "025" on screen even though
 // the stored value is 25. Rewrite the visible text once, sheet-wide, so a
@@ -3306,6 +3319,9 @@ function CharacterSheetPage() {
                 )}
 
                 <div className="character-sheet__main">
+                  {/* One Find box per tab; the key empties it on a tab change.
+                      Story is all free text, so it has none. */}
+                  <TabFind key={activeTab} label={FIND_LABELS[activeTab] ?? null}>
                   {activeTab === "actions" && (
                     <CharacterSheetActionsTab
                       onAttack={tableCombat?.isMyTurn ? setAttackWith : null}
@@ -3409,6 +3425,7 @@ function CharacterSheetPage() {
                       companion (a mount, a familiar, a summon), with
                       "+ Add companion" by its heading. */}
                   {activeTab === "actions" && (
+                    <FindContext.Provider value="">
                     <section className="companions" aria-labelledby="companions-heading">
                       <div className="companions__header">
                         <h2 className="character-sheet__section-title companions__title" id="companions-heading" tabIndex={-1}>
@@ -3470,6 +3487,7 @@ function CharacterSheetPage() {
                         );
                       })}
                     </section>
+                    </FindContext.Provider>
                   )}
 
                   {activeTab === "spells" && hasSpellcasting && (
@@ -3738,6 +3756,7 @@ function CharacterSheetPage() {
                       onNotesChange={handleNotesChange}
                     />
                   )}
+                  </TabFind>
                 </div>
               </div>
 
