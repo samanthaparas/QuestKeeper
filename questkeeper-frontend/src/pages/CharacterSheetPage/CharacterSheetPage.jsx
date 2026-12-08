@@ -112,6 +112,7 @@ import {
   companionFightName,
   withCompanionCurrentHp,
   getSummonTemplate,
+  SUMMON_TEMPLATES,
   getSpellNumbers,
   isSummonPresent,
   tickSummonRounds,
@@ -165,6 +166,7 @@ import TurnBanner from "../../components/TurnBanner/TurnBanner";
 import AttackPanel from "../../components/AttackPanel/AttackPanel";
 import {
   castEffect,
+  castSpell,
   effectTemplateForSpell,
   endEffect,
   endEffectsForRest,
@@ -2068,6 +2070,38 @@ function CharacterSheetPage() {
     return "";
   }
 
+  // What could pay for any other levelled spell's Cast button, or null for no
+  // button: cantrips cost nothing, spells with their own cast panel use that,
+  // and summons are cast from their companion card (which spends the slot).
+  function plainCastFor(spell) {
+    const level = Number(spell.level) || 0;
+    const name = String(spell.name ?? "").trim().toLowerCase();
+    if (level < 1 || effectTemplateForSpell(spell.name)) return null;
+    if (Object.values(SUMMON_TEMPLATES).some((template) => template.spell.toLowerCase() === name)) return null;
+    const slotLevels = getCastSlotLevels(sheet, { baseLevel: level });
+    const free = (sheet.resources ?? []).find((item) => String(item.freeCastFor ?? "").toLowerCase() === name);
+    if (slotLevels.length === 0 && !free) return null;
+    const holding = sheet.concentration?.spell ?? "";
+    return {
+      slotLevels,
+      freeUses: free ? free.current : null,
+      otherConcentration: spell.concentration && holding.toLowerCase() !== name ? holding : "",
+    };
+  }
+
+  function handlePlainCast(spell, payWith) {
+    const next = castSpell(sheet, {
+      spell: spell.name,
+      level: payWith,
+      payWith: payWith === "free" ? "free" : "slot",
+      concentration: Boolean(spell.concentration),
+    });
+    if (!next) return "Nothing left to cast that with.";
+    if (spell.concentration) setConcentrationCheck(null);
+    persistSheet(next);
+    return "";
+  }
+
   function handleEndEffect(effectId) {
     if (sheet.concentration?.effectId === effectId) setConcentrationCheck(null);
     persistSheet(endEffect(sheet, effectId));
@@ -3512,6 +3546,8 @@ function CharacterSheetPage() {
                       onFillComponents={handleFillComponents}
                       castOptionsFor={castOptionsFor}
                       onCastEffect={handleCastEffect}
+                      plainCastFor={plainCastFor}
+                      onPlainCast={handlePlainCast}
                       activeEffects={getActiveEffects(sheet)}
                       onEndEffect={handleEndEffect}
                       concentratingOn={sheet.concentration?.spell ?? ""}

@@ -174,6 +174,15 @@ export function castEffect(sheet, key, choices = {}) {
   return { sheet: withEffectsEnded(next), effect };
 }
 
+// Casting any other levelled spell (Dispel Magic): pays with a slot, or with
+// a free use when payWith is "free", and holds concentration if the spell
+// needs it. Returns null when there is nothing left to pay with.
+export function castSpell(sheet, { spell, level, payWith = "slot", concentration = false }) {
+  const paid = spendSpellCasting(sheet, { spell, level, payWith });
+  if (!paid) return null;
+  return concentration ? withEffectsEnded({ ...paid, concentration: { spell } }) : paid;
+}
+
 // Ends an effect by hand (its End button). Concentration held for it ends too.
 export function endEffect(sheet, effectId) {
   const holdsConcentration = sheet?.concentration?.effectId === effectId;

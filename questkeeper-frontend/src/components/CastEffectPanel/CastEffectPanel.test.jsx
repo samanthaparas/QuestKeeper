@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import CastEffectPanel, { EffectStrip } from "./CastEffectPanel";
+import CastEffectPanel, { EffectStrip, CastSpellPanel } from "./CastEffectPanel";
 import { EFFECT_TEMPLATES, previewEffect } from "../../utils/combatEffects";
 
 const sheet = {
@@ -117,5 +117,32 @@ describe("EffectStrip", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "End Elemental Weapon" }));
     expect(onEnd).toHaveBeenCalledWith("e1");
+  });
+});
+
+describe("CastSpellPanel", () => {
+  const options = {
+    slotLevels: [
+      { level: 3, current: 0, max: 3 },
+      { level: 4, current: 1, max: 1 },
+    ],
+    freeUses: null,
+    otherConcentration: "",
+  };
+
+  it("starts on a slot that has something left, and casts with it", () => {
+    const onCast = vi.fn(() => "");
+    const onClose = vi.fn();
+    render(<CastSpellPanel spell="Dispel Magic" options={options} onCast={onCast} onClose={onClose} />);
+    expect(screen.getByLabelText("Cast with")).toHaveValue("4");
+    fireEvent.click(screen.getByRole("button", { name: "Cast Dispel Magic" }));
+    expect(onCast).toHaveBeenCalledWith("4");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("won't cast with an empty slot", () => {
+    render(<CastSpellPanel spell="Dispel Magic" options={options} onCast={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Cast with"), { target: { value: "3" } });
+    expect(screen.getByRole("button", { name: "Cast Dispel Magic" })).toBeDisabled();
   });
 });

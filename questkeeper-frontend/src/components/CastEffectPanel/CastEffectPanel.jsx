@@ -126,6 +126,77 @@ function CastEffectPanel({ options, onCast, onClose }) {
 
 export default CastEffectPanel;
 
+// Casting any other levelled spell from its Cast button: pick what pays for
+// it (a free use, or a slot of its level or higher), then Cast. Nothing is
+// spent until that tap.
+//
+// options (from the sheet page):
+//   slotLevels   [{ level, current, max }]
+//   freeUses     how many free casts are left, or null if it has none
+//   otherConcentration   the spell this would end, or ""
+// onCast("free" or the slot level) spends it and returns an error, or "".
+export function CastSpellPanel({ spell, options, onCast, onClose }) {
+  const { slotLevels, freeUses, otherConcentration } = options;
+  const choices = [
+    ...(freeUses === null ? [] : [{ value: "free", left: freeUses, label: `Free use (${freeUses} left)` }]),
+    ...slotLevels.map((slot) => ({
+      value: String(slot.level),
+      left: slot.current,
+      label: `Level ${slot.level} slot (${slot.current}/${slot.max} left)`,
+    })),
+  ];
+  // Starts on the first one with something left: a free use, then the lowest slot.
+  const [picked, setPicked] = useState(() => (choices.find((choice) => choice.left > 0) ?? choices[0]).value);
+  const [error, setError] = useState("");
+  const choice = choices.find((item) => item.value === picked) ?? choices[0];
+
+  function cast() {
+    const problem = onCast(choice.value);
+    if (problem) setError(problem);
+    else onClose();
+  }
+
+  return (
+    <section className="cast-effect" aria-label={`Cast ${spell}`}>
+      <div className="cast-effect__choices">
+        <label className="cast-effect__choice">
+          Cast with
+          <select value={choice.value} onChange={(event) => setPicked(event.target.value)}>
+            {choices.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {otherConcentration && (
+        <p className="cast-effect__warning" role="status">
+          Casting this ends your concentration on {otherConcentration}.
+        </p>
+      )}
+      {choice.left <= 0 && (
+        <p className="cast-effect__warning" role="status">
+          Nothing left of that one.
+        </p>
+      )}
+      {error && (
+        <p className="cast-effect__warning" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="cast-effect__actions">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button disabled={choice.left <= 0} onClick={cast}>
+          Cast {spell}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 // Under an enchanted weapon on the Actions tab (and its spell on the Spells
 // tab): which effect is on it, what it adds, and an End button. End removes
 // the effect (and the concentration held for it); the weapon's own saved
