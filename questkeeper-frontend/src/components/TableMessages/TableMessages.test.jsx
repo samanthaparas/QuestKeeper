@@ -180,6 +180,46 @@ describe("TableMessages", () => {
     expect(store.removeMessageReaction).toHaveBeenCalledWith("m1", "😂", ME);
   });
 
+  it("stays on the newest message while pictures load, until you scroll up", async () => {
+    store.listConversations.mockResolvedValue([
+      { id: "c1", tableId: "t1", everyone: true, memberIds: [], unread: 0, lastMessage: null },
+    ]);
+    store.listMessages.mockResolvedValue([
+      { id: "m1", conversation_id: "c1", sender_id: "p2", body: "", image_path: "c1/map.png", created_at: "2026-12-07T20:00:00Z" },
+    ]);
+    store.getMessageImageUrl.mockResolvedValue("https://example.test/map.png");
+    const drawer = await openDrawer();
+    await userEvent.click(within(drawer).getByRole("button", { name: /Everyone at the table/ }));
+    const picture = await within(drawer).findByRole("img", { name: "Shared picture" });
+    const thread = drawer.querySelector(".table-messages__thread");
+    let height = 1000;
+    let top = 0;
+    Object.defineProperty(thread, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(thread, "clientHeight", { configurable: true, get: () => 400 });
+    Object.defineProperty(thread, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value) => {
+        top = Math.min(value, height - 400);
+      },
+    });
+
+    fireEvent.load(picture);
+    expect(top).toBe(600);
+    // Another picture makes the list taller before the scroll notice arrives.
+    height = 1500;
+    fireEvent.scroll(thread);
+    fireEvent.load(picture);
+    expect(top).toBe(1100);
+
+    // Scrolled up to read: later pictures leave you where you are.
+    top = 200;
+    fireEvent.scroll(thread);
+    height = 2000;
+    fireEvent.load(picture);
+    expect(top).toBe(200);
+  });
+
   it("isn't shown when signed out", () => {
     render(
       <MemoryRouter>

@@ -83,14 +83,20 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
   }, [conversationId, version, attempt]);
 
   // Open on the newest message, and keep it in view. Pictures finish loading
-  // after the first jump and push everything down, so while the reader is at
-  // the bottom (they haven't scrolled up to read older ones), any growth
-  // pins the list to the bottom again.
+  // after the first jump and push everything down, so until the reader
+  // scrolls up to look at older ones, any growth pins the list to the bottom
+  // again.
   const threadRef = useRef(null);
   const atBottom = useRef(true);
+  const lastTop = useRef(0);
   function scrollToEnd() {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (!thread) return;
+    thread.scrollTop = thread.scrollHeight;
+    lastTop.current = thread.scrollTop;
+  }
+  function stayAtEnd() {
+    if (atBottom.current) scrollToEnd();
   }
   useEffect(() => {
     atBottom.current = true;
@@ -105,10 +111,15 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
     observer.observe(list);
     return () => observer.disconnect();
   }, []);
+  // Only moving up counts as leaving the bottom. A scroll notice can arrive
+  // after a picture has already made the list taller, which leaves it far
+  // from the bottom without anyone having scrolled.
   function noteScroll() {
     const thread = threadRef.current;
     if (!thread) return;
-    atBottom.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
+    if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40) atBottom.current = true;
+    else if (thread.scrollTop < lastTop.current) atBottom.current = false;
+    lastTop.current = thread.scrollTop;
   }
 
   // Reactions on these messages; null until loaded, or if the reactions
@@ -241,7 +252,7 @@ function ConversationThread({ conversationId, conversation, people, myId, versio
   }
 
   return (
-    <div className="table-messages__thread" ref={threadRef} onScroll={noteScroll}>
+    <div className="table-messages__thread" ref={threadRef} onScroll={noteScroll} onLoadCapture={stayAtEnd}>
       {conversation && <p className="table-messages__privacy">{whoCanSee(conversation, people, myId)}</p>}
 
       <ol className="table-messages__messages" aria-label="Messages" ref={listRef} tabIndex={-1}>
