@@ -8,6 +8,7 @@ import {
   rollInitiative,
   rollMonsterInitiative,
   countMyTurnsEnded,
+  getPlayerOrder,
 } from "./initiative";
 
 function makeCombatant(overrides) {
@@ -242,3 +243,37 @@ describe("countMyTurnsEnded", () => {
   });
 });
 
+
+describe("first-round surprise", () => {
+  const someone = (id, kind, initiative, created) => ({ id, kind, initiative, created_at: created, status: "healthy" });
+  const fight = [
+    someone("ash", "player", 18, "2"),
+    someone("goblin", "monster", 12, "1"),
+    someone("bo", "player", 7, "3"),
+  ];
+  const view = (changes) => getPlayerOrder(fight, { combatActive: true, round: 1, currentId: "ash", ...changes });
+  const ids = (list) => list.map((combatant) => combatant.id);
+
+  it("shows only those who have gone while an enemy is still to act", () => {
+    expect(view().secret).toBe(true);
+    expect(ids(view().shown)).toEqual(["ash"]);
+    expect(ids(view().later)).toEqual(["goblin", "bo"]);
+  });
+
+  it("shows the whole order once the enemy is acting", () => {
+    expect(view({ currentId: "goblin" })).toMatchObject({ secret: false, later: [] });
+  });
+
+  it("hides everything before the fight starts", () => {
+    expect(ids(view({ combatActive: false }).shown)).toEqual([]);
+  });
+
+  it("hides nothing from round 2", () => {
+    expect(view({ round: 2 }).secret).toBe(false);
+  });
+
+  it("has nothing to hide with no enemies", () => {
+    const friends = fight.filter((combatant) => combatant.kind === "player");
+    expect(getPlayerOrder(friends, { combatActive: true, round: 1, currentId: "ash" }).secret).toBe(false);
+  });
+});

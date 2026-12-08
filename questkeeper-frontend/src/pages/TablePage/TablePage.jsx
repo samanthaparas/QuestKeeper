@@ -6,6 +6,7 @@ import { getCharacter, getCharactersByIds } from "../../utils/characterStore";
 import {
   STATUS_LABELS,
   getNowAndNext,
+  getPlayerOrder,
   describeUpcoming,
   rollInitiative,
   sortCombatants,
@@ -740,6 +741,7 @@ function CombatantRow({
   variant = "row",
   selected = false,
   statusRow = null,
+  hideInitiative = false,
 }) {
   const [damageAmount, setDamageAmount] = useState("");
   const [healAmount, setHealAmount] = useState("");
@@ -858,7 +860,7 @@ function CombatantRow({
     <>
           <div className="table-page__row-main">
             <span className="table-page__initiative">
-              {combatant.initiative ?? "—"}
+              {hideInitiative && !isMe && combatant.initiative != null ? "?" : (combatant.initiative ?? "—")}
             </span>
             <div className="table-page__row-info">
               <span className="table-page__row-name">
@@ -1637,7 +1639,17 @@ function TablePage() {
   const waiting = combatants.filter(
     (combatant) => combatant.initiative === null || combatant.initiative === undefined,
   );
-  const { now, upcoming } = getNowAndNext(combatants, table.current_combatant_id);
+  const turn = getNowAndNext(combatants, table.current_combatant_id);
+  const { now } = turn;
+  // Players don't see the whole order until the enemies have had a go in the
+  // first round; the DM always does.
+  const playerOrder = getPlayerOrder(combatants, {
+    combatActive: table.combat_active,
+    round: table.round,
+    currentId: table.current_combatant_id,
+  });
+  const surprise = !isDm && playerOrder.secret;
+  const upcoming = surprise ? [] : turn.upcoming;
   const canStart = ordered.length > 0;
   const prepSteps = getDmPrepSteps({ combatants, combatActive: table.combat_active, canStart });
   const unrolledNpcs = waiting.filter((combatant) => combatant.kind !== "player");
@@ -1752,7 +1764,10 @@ function TablePage() {
       }
       if (rollNow) {
         const who = names.length === 1 ? names[0] : `${entry.name} (${names.length})`;
-        await dmLog(table.id, `🎲 ${who} joins the fight with initiative ${rolled}.`).catch(() => {});
+        // Players read this log, so an enemy's first-round number stays out of it.
+        const secretly = entry.kind === "monster" && table.round === 1;
+        const withNumber = secretly ? "" : ` with initiative ${rolled}`;
+        await dmLog(table.id, `🎲 ${who} joins the fight${withNumber}.`).catch(() => {});
       }
 
       // Don't save a second copy of something that is already in the library.
@@ -1928,6 +1943,12 @@ function TablePage() {
   // A player's page: the whole row, as it has always been.
   function renderRow(combatant) {
     return <CombatantRow key={combatant.id} {...rowProps(combatant)} />;
+  }
+
+  // Someone still to go in a surprise round: their number stays unknown
+  // (your own roll is yours to see).
+  function renderHiddenRow(combatant) {
+    return <CombatantRow key={combatant.id} {...rowProps(combatant)} hideInitiative />;
   }
 
   // The DM's list: one short line each, and one panel of controls underneath
@@ -2333,8 +2354,18 @@ function TablePage() {
               <h3 className="table-page__subtitle table-page__subtitle--order">Initiative order</h3>
             ))}
           <ol className="table-page__order" aria-label="Initiative order">
-            {ordered.map(isDm ? renderSummary : renderRow)}
+            {(surprise ? playerOrder.shown : ordered).map(isDm ? renderSummary : renderRow)}
           </ol>
+          {surprise && playerOrder.later.length > 0 && (
+            <>
+              <p className="table-page__turn-line">
+                Still to go. Nobody knows when the enemy strikes until it does.
+              </p>
+              <ul className="table-page__order" aria-label="Still to go">
+                {playerOrder.later.map(renderHiddenRow)}
+              </ul>
+            </>
+          )}
 
           {/* The DM's controls for the creature picked above. Every creature's
               panel stays on the page (only the picked one is shown), so an

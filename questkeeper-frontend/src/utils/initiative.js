@@ -93,6 +93,24 @@ export function describeUpcoming(upcoming, myCombatantId) {
   return first === "you" ? `You're up next${then}` : `Next: ${first}${then}`;
 }
 
+// First-round surprise, for the players' screens: until every enemy has had a
+// turn (or round 2 begins), nobody learns where the others sit in the order.
+// shown: those who have gone, or are going now, in order. later: everyone
+// else, in the order they joined so the list gives nothing away. When there is
+// nothing left to hide, secret is false and shown is the whole order.
+export function getPlayerOrder(combatants, { combatActive, round, currentId }) {
+  const order = sortCombatants(combatants);
+  const reached = combatActive ? order.findIndex((combatant) => combatant.id === currentId) : -1;
+  const rest = order.slice(reached + 1);
+  const secret =
+    (!combatActive || round === 1) &&
+    rest.some((combatant) => combatant.kind === "monster" && combatant.status !== "down");
+  if (!secret) return { secret, shown: order, later: [] };
+  const joined = (a, b) =>
+    String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id));
+  return { secret, shown: order.slice(0, reached + 1), later: rest.sort(joined) };
+}
+
 // Moves to the next combatant who takes a turn. Wrapping past the end starts a
 // new round. Works even if the current combatant was just defeated.
 export function getNextTurn(combatants, currentId, round) {

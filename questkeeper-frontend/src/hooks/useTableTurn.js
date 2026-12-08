@@ -5,7 +5,7 @@ import {
   getActiveCombatForCharacter,
   subscribeToTable,
 } from "../utils/tableStore";
-import { getNowAndNext } from "../utils/initiative";
+import { getNowAndNext, getPlayerOrder } from "../utils/initiative";
 import { latestGameEvent } from "../utils/tableGuidance";
 
 const POLL_MS = 5000;
@@ -100,10 +100,16 @@ export function useTableTurn(characterId) {
 
   if (!combat) return null;
 
-  const { now, next, upcoming } = getNowAndNext(
-    combat.combatants,
-    combat.table.current_combatant_id,
-  );
+  const turn = getNowAndNext(combat.combatants, combat.table.current_combatant_id);
+  const { now } = turn;
+  // While the first round is still a surprise, nothing says who comes next.
+  const { secret } = getPlayerOrder(combat.combatants, {
+    combatActive: combat.table.combat_active,
+    round: combat.table.round,
+    currentId: combat.table.current_combatant_id,
+  });
+  const next = secret ? null : turn.next;
+  const upcoming = secret ? [] : turn.upcoming;
   const myCombatant =
     combat.combatants.find(
       (combatant) => combatant.kind === "player" && combatant.user_id === userId,
