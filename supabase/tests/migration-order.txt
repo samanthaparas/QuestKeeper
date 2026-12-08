@@ -47,3 +47,4 @@
 20261201_companions_in_fights.sql
 20261202_companion_hp_sync.sql
 20261207_message_reactions_and_pdfs.sql
+20261208_dm_notes_and_item_gifts.sql

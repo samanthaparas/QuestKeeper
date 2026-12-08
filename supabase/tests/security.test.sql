@@ -175,6 +175,53 @@ do $$ begin
   end if;
 end $$;
 
+-- DM notes: only the table's DM can read, add, change or delete them.
+reset role;
+set role authenticated;
+set test.uid = :dm;
+insert into public.dm_notes (table_id, category, title) values
+  ('00000000-0000-0000-0000-0000000000c1', 'plot', 'The duke is the villain');
+set test.uid = :pippa;
+update public.dm_notes set title = 'Changed by a player';
+delete from public.dm_notes;
+do $$ begin
+  if exists (select 1 from public.dm_notes) then
+    raise exception 'FAILED: a player can read the DM''s notes';
+  end if;
+  begin
+    insert into public.dm_notes (table_id, title) values ('00000000-0000-0000-0000-0000000000c1', 'Planted');
+    raise exception 'FAILED: a player added a DM note';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :dm;
+do $$ begin
+  if (select array_agg(title) from public.dm_notes) is distinct from array['The duke is the villain'] then
+    raise exception 'FAILED: the DM''s note was lost or changed';
+  end if;
+end $$;
+
+-- The DM gives an item; a player can't use that door, and "No thanks" removes it.
+set test.uid = :pippa;
+do $$ begin
+  begin
+    perform public.dm_give_item('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000b', '{"name": "Fake"}');
+    raise exception 'FAILED: a player gave an item as the DM';
+  exception when others then
+    if sqlerrm like 'FAILED:%' then raise; end if;
+  end;
+end $$;
+set test.uid = :dm;
+select public.dm_give_item('00000000-0000-0000-0000-0000000000c1', :pippa, '{"name": "Moon blade", "quantity": 1}');
+set test.uid = :pippa;
+select public.return_gift((select id from public.item_gifts where item ->> 'name' = 'Moon blade'));
+do $$ begin
+  if exists (select 1 from public.item_gifts where item ->> 'name' = 'Moon blade') then
+    raise exception 'FAILED: a declined DM gift stayed in the gift box';
+  end if;
+end $$;
+
 -- 10. Deleting your own account: only you, only yours, and it takes your
 -- things with it without touching anyone else's.
 reset role;

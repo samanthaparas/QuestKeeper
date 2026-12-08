@@ -37,6 +37,11 @@ export async function giveItem(tableId, toUserId, item) {
   return unwrap(await supabase.rpc("give_item", { p_table_id: tableId, p_to_user: toUserId, p_item: item }));
 }
 
+// The DM gives an item to a player (see 20261208_dm_notes_and_item_gifts.sql).
+export async function dmGiveItem(tableId, toUserId, item) {
+  return unwrap(await supabase.rpc("dm_give_item", { p_table_id: tableId, p_to_user: toUserId, p_item: item }));
+}
+
 // Each returns the item's details, to add to this character's Inventory.
 export async function takeGift(giftId) {
   return unwrap(await supabase.rpc("take_gift", { p_gift_id: giftId }));

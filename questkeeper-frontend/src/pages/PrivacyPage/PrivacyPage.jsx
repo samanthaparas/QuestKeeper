@@ -38,7 +38,7 @@ function PrivacyPage() {
             The login service keeps your password in a scrambled form, so even we can&apos;t read it.
           </li>
           <li>
-            <strong>What you make:</strong> your characters, homebrew, journal notes, the messages you send,
+            <strong>What you make:</strong> your characters, homebrew, journal notes, DM notes, the messages you send,
             handouts and pictures you upload (such as character portraits), and the tables you run or join.
           </li>
           <li>
