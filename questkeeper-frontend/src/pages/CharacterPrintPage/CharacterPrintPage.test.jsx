@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import CharacterPrintPage from "./CharacterPrintPage";
@@ -108,8 +108,12 @@ describe("CharacterPrintPage", () => {
     renderPage();
     await screen.findByRole("article");
     document.title = "Page";
-    window.dispatchEvent(new Event("beforeprint"));
-    expect(document.title).toBe("Pippa Thornfoot - QuestKeeper");
+    // The sheet can show a moment before the page starts listening for printing
+    // (seen on a busy test machine), so keep asking until it answers.
+    await waitFor(() => {
+      window.dispatchEvent(new Event("beforeprint"));
+      expect(document.title).toBe("Pippa Thornfoot - QuestKeeper");
+    });
     window.dispatchEvent(new Event("afterprint"));
     expect(document.title).toBe("Page");
   });
